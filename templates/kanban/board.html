@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+{% block title %}Không gian nhóm - {{ nhom.tenNhom }}{% endblock %}
+
+{% block content %}
+<!-- Header thông tin nhóm & Thanh tiến độ tổng (Màn hình 8 & 14) -->
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+                <h4 class="mb-0 text-primary fw-bold">{{ nhom.tenNhom }}</h4>
+                <small class="text-muted">Lớp học phần: {{ nhom.maLopHocPhan.tenLopHocPhan }}</small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                {% if so_tre_han > 0 %}
+                    <span class="badge bg-danger">Cảnh báo: {{ so_tre_han }} việc trễ hạn</span>
+                {% endif %}
+                <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTaoCot">
+                    + Thêm cột
+                </button>
+                <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTaoTask">
+                    + Tạo nhiệm vụ mới
+                </button>
+            </div>
+        </div>
+
+        <!-- Thanh % hoàn thành chung -->
+        <div class="d-flex align-items-center gap-3">
+            <span class="fw-semibold small text-nowrap">Tiến độ nhóm: {{ phan_tram_chung }}%</span>
+            <div class="progress flex-grow-1" style="height: 10px;">
+                <div class="progress-bar bg-success" style="width: {{ phan_tram_chung|stringformat:'f' }}%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thanh chuyển Tab cùng trang theo đúng Màn hình 8 -->
+    <div class="card-footer bg-white pb-0 border-top-0">
+        <ul class="nav nav-tabs">
+            <li class="nav-item"><a class="nav-link active fw-semibold" href="#">Bảng Kanban</a></li>
+            <li class="nav-item"><a class="nav-link text-muted" href="#">Thảo luận nhóm (Khang)</a></li>
+            <li class="nav-item"><a class="nav-link text-muted" href="#">Tài liệu (Khang)</a></li>
+        </ul>
+    </div>
+</div>
+
+<!-- Bố cục Bảng Kanban nhiều cột (Màn hình 8) -->
+<div class="row g-3 flex-nowrap overflow-auto pb-3">
+    {% for item in du_lieu_cot %}
+    <div class="col-md-4" style="min-width: 320px;">
+        <div class="card bg-light border h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center fw-bold">
+                <span>{{ item.cot.tenCot }}</span>
+                <div class="d-flex align-items-center gap-1">
+                    <span class="badge bg-secondary rounded-pill">{{ item.nhiem_vu|length }}</span>
+                    <button class="btn btn-link btn-sm text-muted p-0 ms-1 text-decoration-none"
+                            data-bs-toggle="modal" data-bs-target="#modalSuaCot{{ item.cot.maCot }}" title="Đổi tên cột">
+                        &#9998;
+                    </button>
+                </div>
+            </div>
+
+            <div class="card-body p-2">
+                {% for nv in item.nhiem_vu %}
+                <div class="card mb-2 shadow-sm border-0">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <h6 class="card-title fw-bold mb-0">{{ nv.tieuDe }}</h6>
+                            <div class="text-nowrap">
+                                {% if nv.daXacNhanHoanThanh %}
+                                    <span class="badge bg-success">Đã duyệt</span>
+                                {% elif nv.hanHoanThanh and nv.hanHoanThanh < now and nv.tienDo < 100 %}
+                                    <span class="badge bg-danger">Trễ hạn</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <p class="card-text small text-muted mb-2">{{ nv.moTa|default:"Không có mô tả" }}</p>
+
+                        <!-- Danh sách thành viên được gán -->
+                        <div class="mb-2">
+                            {% for pc in nv.phancongnhiemvu_set.all %}
+                                <span class="badge bg-info text-dark fw-normal">{{ pc.maSinhVien.maTaiKhoan.hoTen }}</span>
+                            {% empty %}
+                                <span class="badge bg-light text-secondary border fw-normal">Chưa gán người làm</span>
+                            {% endfor %}
+                        </div>
+
+                        <!-- Thanh tiến độ từng thẻ task -->
+                        <div class="progress mb-2" style="height: 6px;">
+                            <div class="progress-bar {% if nv.tienDo == 100 %}bg-success{% endif %}"
+                                 style="width: {{ nv.tienDo }}%;"></div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center small text-muted mb-2">
+                            <span>Tiến độ: <strong>{{ nv.tienDo }}%</strong></span>
+                            <span>Hạn: {{ nv.hanHoanThanh|date:"d/m H:i"|default:"--" }}</span>
+                        </div>
+
+                        <!-- Thanh công cụ thao tác nhanh trên thẻ (Chuyển cột / Chi tiết & Lịch sử) -->
+                        <div class="d-flex justify-content-between align-items-center border-top pt-2 gap-1">
+                            <form method="POST" action="{% url 'kanban:cap_nhat_nhiem_vu' nhom.maNhom nv.maNhiemVu %}" class="d-flex gap-1">
+                                {% csrf_token %}
+                                <select name="ma_cot" class="form-select form-select-sm py-0" style="font-size: 0.8rem;" onchange="this.form.submit()">
+                                    {% for c in cac_cot %}
+                                        <option value="{{ c.maCot }}" {% if c.maCot == nv.maCot_id %}selected{% endif %}>
+                                            Chuyển: {{ c.tenCot }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+
+                            <button class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size: 0.8rem;"
+                                    data-bs-toggle="modal" data-bs-target="#modalChiTietNV{{ nv.maNhiemVu }}">
+                                Chi tiết
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Chi tiết, Cập nhật tiến độ, Xác nhận & Lịch sử nhiệm vụ (MOD-04-07..12) -->
+                <div class="modal fade" id="modalChiTietNV{{ nv.maNhiemVu }}" tabindex="-1">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title fw-bold">{{ nv.tieuDe }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <form method="POST" action="{% url 'kanban:cap_nhat_nhiem_vu' nhom.maNhom nv.maNhiemVu %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="cap_nhat_phan_cong" value="1">
+                                    <div class="row g-3 mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label fw-semibold">Cột trạng thái</label>
+                                            <select name="ma_cot" class="form-select">
+                                                {% for c in cac_cot %}
+                                                    <option value="{{ c.maCot }}" {% if c.maCot == nv.maCot_id %}selected{% endif %}>{{ c.tenCot }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label fw-semibold">Mức độ hoàn thành (%)</label>
+                                            <input type="number" name="tien_do" min="0" max="100" value="{{ nv.tienDo }}" class="form-control">
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label fw-semibold">Phân công thành viên (giữ Ctrl để chọn/bỏ chọn)</label>
+                                        <select name="nguoi_thuc_hien" class="form-select" multiple size="3">
+                                            {% for tv in thanh_vien %}
+                                                <option value="{{ tv.maSinhVien.pk }}"
+                                                    {% for pc in nv.phancongnhiemvu_set.all %}{% if pc.maSinhVien_id == tv.maSinhVien.pk %}selected{% endif %}{% endfor %}>
+                                                    {{ tv.maSinhVien.maTaiKhoan.hoTen }}
+                                                </option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="checkbox" name="da_xac_nhan" id="xn{{ nv.maNhiemVu }}"
+                                               {% if nv.daXacNhanHoanThanh %}checked{% endif %}>
+                                        <label class="form-check-label fw-semibold text-success" for="xn{{ nv.maNhiemVu }}">
+                                            Nhóm trưởng xác nhận nhiệm vụ đã hoàn thành đạt yêu cầu (100%)
+                                        </label>
+                                    </div>
+
+                                    <div class="d-flex justify-content-between">
+                                        <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                                    </div>
+                                </form>
+
+                                <form method="POST" action="{% url 'kanban:xoa_nhiem_vu' nhom.maNhom nv.maNhiemVu %}" class="mt-2 text-end"
+                                      onsubmit="return confirm('Xác nhận xóa nhiệm vụ này?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Xóa nhiệm vụ</button>
+                                </form>
+
+                                <!-- Nhật ký lịch sử thay đổi (MOD-04-12) -->
+                                <hr>
+                                <h6 class="fw-bold small text-uppercase text-muted">Lịch sử cập nhật</h6>
+                                <ul class="list-group list-group-flush small">
+                                    {% for ls in nv.lichsunhiemvu_set.all %}
+                                        <li class="list-group-item px-0">
+                                            <strong>{{ ls.nguoiThucHien.hoTen|default:"Hệ thống" }}</strong>
+                                            <span class="text-muted">({{ ls.thoiGian|date:"d/m/Y H:i" }})</span>:
+                                            {{ ls.duLieuMoi }}
+                                        </li>
+                                    {% empty %}
+                                        <li class="list-group-item px-0 text-muted">Chưa có lịch sử chỉnh sửa.</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-center text-muted small my-4">Chưa có nhiệm vụ nào</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Đổi tên cột (MOD-04-03) -->
+    <div class="modal fade" id="modalSuaCot{{ item.cot.maCot }}" tabindex="-1">
+        <div class="modal-dialog modal-sm">
+            <form method="POST" action="{% url 'kanban:doi_ten_cot' nhom.maNhom item.cot.maCot %}" class="modal-content">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h6 class="modal-title">Đổi tên cột</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="text" name="ten_cot" value="{{ item.cot.tenCot }}" class="form-control" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal Thêm cột mới (MOD-04-02) -->
+<div class="modal fade" id="modalTaoCot" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <form method="POST" action="{% url 'kanban:tao_cot' nhom.maNhom %}" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h6 class="modal-title">Thêm cột công việc</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" name="ten_cot" placeholder="Ví dụ: Đang kiểm thử" class="form-control" required>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-primary btn-sm">Thêm cột</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Tạo & Gán Task (Màn hình 9) -->
+<div class="modal fade" id="modalTaoTask" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" action="{% url 'kanban:tao_nhiem_vu' nhom.maNhom %}" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h5 class="modal-title">Tạo & Giao nhiệm vụ mới</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Tiêu đề nhiệm vụ</label>
+                    <input type="text" name="tieu_de" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Mô tả chi tiết</label>
+                    <textarea name="mo_ta" class="form-control" rows="2"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Hạn hoàn thành</label>
+                    <input type="datetime-local" name="han_hoan_thanh" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Gán cho thành viên (giữ Ctrl để chọn nhiều)</label>
+                    <select name="nguoi_thuc_hien" class="form-select" multiple>
+                        {% for tv in thanh_vien %}
+                        <option value="{{ tv.maSinhVien.pk }}">{{ tv.maSinhVien.maTaiKhoan.hoTen }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-primary">Lưu nhiệm vụ</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
