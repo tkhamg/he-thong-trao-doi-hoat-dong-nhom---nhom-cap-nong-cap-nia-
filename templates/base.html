@@ -197,7 +197,8 @@
 {% with role=request.session.user_role|default:"" %}
 <div class="app-wrapper">
 
-    <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) ==================== -->
+    {% if request.session.ma_phien %}
+    <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (CHỈ HIỆN KHI ĐÃ ĐĂNG NHẬP) ==================== -->
     <aside class="app-sidebar" id="appSidebar">
         <a href="/" class="sidebar-brand">
             <div class="brand-logo-box">
@@ -305,7 +306,7 @@
                     </div>
                     <div class="text-truncate">
                         <div class="fw-semibold small text-dark text-truncate">
-                            {{ request.session.user_name|default:"Chưa đăng nhập" }}
+                            {{ request.session.user_name|default:"Người dùng" }}
                         </div>
                         {% if role == 'quan_tri_vien' %}
                             <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" style="font-size: 0.68rem;">Quản trị viên</span>
@@ -313,26 +314,20 @@
                             <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.68rem;">Giảng viên</span>
                         {% elif role == 'sinh_vien' %}
                             <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle" style="font-size: 0.68rem;">Sinh viên</span>
-                        {% else %}
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle" style="font-size: 0.68rem;">Khách</span>
                         {% endif %}
                     </div>
                 </div>
-                {% if request.session.ma_phien %}
-                    <a href="{% url 'accounts:logout' %}" class="btn btn-sm btn-outline-danger rounded-3" title="Đăng xuất hệ thống">
-                        <i class="bi bi-box-arrow-right"></i>
-                    </a>
-                {% else %}
-                    <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-outline-primary rounded-3" title="Đăng nhập hệ thống">
-                        <i class="bi bi-box-arrow-in-right"></i>
-                    </a>
-                {% endif %}
+                <a href="{% url 'accounts:logout' %}" class="btn btn-sm btn-outline-danger rounded-3" title="Đăng xuất hệ thống">
+                    <i class="bi bi-box-arrow-right"></i>
+                </a>
             </div>
         </div>
     </aside>
+    {% endif %}
 
     <!-- ==================== VÙNG NỘI DUNG CHÍNH BÊN PHẢI ==================== -->
-    <div class="app-main">
+    <div class="app-main" {% if not request.session.ma_phien %}style="margin-left: 0;"{% endif %}>
+        {% if request.session.ma_phien %}
         <header class="app-topbar">
             <div class="d-flex align-items-center gap-3">
                 <button class="btn btn-light border d-lg-none rounded-3" type="button" onclick="toggleSidebar()">
@@ -345,18 +340,15 @@
             </div>
 
             <div class="d-flex align-items-center gap-2">
-                {% if request.session.ma_phien %}
-                    <span class="text-muted small">Xin chào, <strong class="text-dark">{{ request.session.user_name }}</strong></span>
-                {% else %}
-                    <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-primary rounded-3">Đăng nhập</a>
-                {% endif %}
+                <span class="text-muted small">Xin chào, <strong class="text-dark">{{ request.session.user_name }}</strong></span>
             </div>
         </header>
+        {% endif %}
 
-        <main class="content-container">
+        <main class="content-container {% if not request.session.ma_phien %}d-flex flex-column justify-content-center align-items-center{% endif %}">
             {% if messages %}
                 {% for message in messages %}
-                    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+                    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 shadow-sm {% if not request.session.ma_phien %}w-100{% endif %}" {% if not request.session.ma_phien %}style="max-width: 480px;"{% endif %} role="alert">
                         {{ message }}
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
