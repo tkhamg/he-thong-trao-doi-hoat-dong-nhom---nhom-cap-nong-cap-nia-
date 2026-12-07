@@ -1,7 +1,12 @@
+from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import TemplateView
+from apps.accounts import views as account_views
 
 urlpatterns = [
-    path('', TemplateView.as_view(template_name='landing.html'), name='landing'),
-    # giữ nguyên các path admin/, accounts/, kanban/, ... hiện có
+    path('', account_views.trang_chu, name='landing'),
+    path('admin/', admin.site.urls),
+    path('accounts/', include('apps.accounts.urls')),
+    path('groups/', include('apps.groups.urls')),
+    path('kanban/', include('apps.kanban.urls')),
+    path('', include('apps.class_ops.urls')),
 ]

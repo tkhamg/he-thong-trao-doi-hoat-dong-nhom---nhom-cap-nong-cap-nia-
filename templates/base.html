@@ -297,7 +297,8 @@
                 </a>
 
                 <div class="menu-section-title">Cá nhân</div>
-                <a href="#" class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
+                <a href="{% if role == 'giang_vien' %}{% url 'accounts:profile_gv' %}{% else %}{% url 'accounts:profile_sv' %}{% endif %}"
+                   class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-slate"><i class="bi bi-person-vcard-fill"></i></span>
                     <span>Hồ sơ cá nhân</span>
                 </a>
@@ -325,9 +326,12 @@
                         {% endif %}
                     </div>
                 </div>
-                <a href="#" class="btn btn-sm btn-outline-danger rounded-3" title="Đăng xuất hệ thống">
-                    <i class="bi bi-box-arrow-right"></i>
-                </a>
+                <form method="post" action="{% url 'accounts:logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-3" title="Đăng xuất hệ thống">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </button>
+                </form>
             </div>
         </div>
     </aside>
@@ -345,26 +349,7 @@
                     <span>Học kỳ hiện tại: <strong class="text-dark">HK1 2026-2027</strong></span>
                 </div>
             </div>
-
-            <!-- Bộ chuyển nhanh chế độ xem thử khi chưa ghép Login (Sẽ ẩn khi đẩy login thật) -->
-            <div class="d-flex align-items-center gap-2">
-                <span class="text-muted small d-none d-md-inline">Chế độ xem phân hệ:</span>
-                <div class="btn-group btn-group-sm" role="group">
-                    <a href="/courses/giang-vien/lop-hoc-phan/"
-                       class="btn {% if '/giang-vien/' in request.path %}btn-primary{% else %}btn-outline-secondary{% endif %}">
-                        GV
-                    </a>
-                    <a href="/courses/sinh-vien/tham-gia-lop/"
-                       class="btn {% if '/sinh-vien/' in request.path %}btn-primary{% else %}btn-outline-secondary{% endif %}">
-                        SV
-                    </a>
-                    <a href="/quan-tri/"
-                       class="btn {% if '/quan-tri/' in request.path %}btn-primary{% else %}btn-outline-secondary{% endif %}">
-                        QTV
-                    </a>
-                </div>
-            </div>
-        </header>
+            </header>
 
         <!-- Khung hiển thị nội dung từng trang -->
         <main class="content-container">
