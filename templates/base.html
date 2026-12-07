@@ -345,7 +345,7 @@
         </header>
         {% endif %}
 
-        <main class="content-container {% if not request.session.ma_phien %}d-flex flex-column justify-content-center align-items-center{% endif %}">
+        <main class="content-container">
             {% if messages %}
                 {% for message in messages %}
                     <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 shadow-sm {% if not request.session.ma_phien %}w-100{% endif %}" {% if not request.session.ma_phien %}style="max-width: 480px;"{% endif %} role="alert">
