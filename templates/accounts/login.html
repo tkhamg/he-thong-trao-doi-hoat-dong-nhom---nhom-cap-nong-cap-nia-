@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Đăng nhập - EDUGroup UED{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <div class="text-center mb-4">
+                    <h4 class="fw-bold text-primary mb-1">EDUGroup UED</h4>
+                    <p class="text-muted small mb-0">Đăng nhập hệ thống học nhóm</p>
+                </div>
+                <form method="POST" action="{% url 'accounts:login' %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Email</label>
+                        <input type="email" name="email" class="form-control"
+                               placeholder="sinhvien@ued.udn.vn" value="{{ email_da_nhap|default:'' }}" required autofocus>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold small">Mật khẩu</label>
+                        <input type="password" name="mat_khau" class="form-control" placeholder="Nhập mật khẩu" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">Đăng nhập</button>
+                </form>
+                <hr class="my-4">
+                <div class="text-center small">
+                    <span class="text-muted">Chưa có tài khoản?</span>
+                    <a href="{% url 'accounts:register' %}" class="text-decoration-none fw-semibold ms-1">Đăng ký ngay</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

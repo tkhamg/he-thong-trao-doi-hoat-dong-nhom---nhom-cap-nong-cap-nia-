@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+  .ued-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 18px 22px; margin-bottom: 18px; }
+  .btn-ued-primary { background-color: #16489A; color: #FFFFFF; border: none; border-radius: 8px; padding: 8px 18px; font-weight: 600; }
+  .btn-ued-primary:hover { background-color: #103778; color: #FFFFFF; }
+  .btn-ued-green { background-color: #136F48; color: #FFFFFF; border: none; border-radius: 8px; padding: 8px 18px; font-weight: 600; }
+  .btn-ued-green:hover { background-color: #0E5637; color: #FFFFFF; }
+  .badge-status-open { background-color: #DCFCE7; color: #136F48; padding: 5px 12px; border-radius: 999px; font-weight: 600; font-size: 0.85rem; }
+  .badge-status-archived { background-color: #FEE2E2; color: #B91C1C; padding: 5px 12px; border-radius: 999px; font-weight: 600; font-size: 0.85rem; }
+  .ued-table thead th { background-color: #EEF2F7; color: #1E293B; font-weight: 700; border-bottom: 1px solid #CBD5E1; padding: 12px 16px; }
+  .ued-table tbody td { padding: 14px 16px; vertical-align: middle; border-bottom: 1px solid #E2E8F0; }
+</style>
+
+<div class="container-fluid py-3">
+  <h3 class="fw-bold mb-3" style="color: #0F172A;">Nhóm học tập trong lớp học phần</h3>
+
+  <form method="get" class="row g-3 align-items-end mb-3">
+    <div class="col-md-4">
+      <label class="form-label text-muted small">Tìm kiếm tên nhóm</label>
+      <input type="text" name="q" value="{{ tu_khoa }}" class="form-control" placeholder="VD: Nhóm 1...">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label text-muted small">Trạng thái nhóm</label>
+      <select name="trang_thai" class="form-select">
+        <option value="dang_mo" {% if trang_thai == 'dang_mo' %}selected{% endif %}>Đang hoạt động</option>
+        <option value="luu_tru" {% if trang_thai == 'luu_tru' %}selected{% endif %}>Đã lưu trữ</option>
+        <option value="tat_ca" {% if trang_thai == 'tat_ca' %}selected{% endif %}>Tất cả</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-ued-primary w-100">Lọc</button>
+    </div>
+    {% if la_gv_phu_trach %}
+    <div class="col-md-3 text-md-end">
+      <button type="button" class="btn btn-ued-green" data-bs-toggle="modal" data-bs-target="#modalTaoNhom">
+        + Tạo nhóm học tập
+      </button>
+    </div>
+    {% endif %}
+  </form>
+
+  <div class="ued-card d-flex flex-wrap gap-3 align-items-center" style="font-size: 0.95rem;">
+    <span><strong>Lớp học phần:</strong> {{ lop.tenLopHocPhan }} - {{ lop.kyHieuLop }}</span>
+    <span class="text-muted">|</span>
+    <span><strong>GV:</strong> {{ lop.maGiangVien.maTaiKhoan.hoTen }}</span>
+    <span class="text-muted">|</span>
+    <span><strong>Tổng số:</strong> {{ ds_nhom|length }} nhóm học tập</span>
+  </div>
+
+  <div class="ued-card p-0 overflow-hidden">
+    <table class="table ued-table mb-0">
+      <thead>
+        <tr>
+          <th>Nhóm học tập</th>
+          <th>Số thành viên</th>
+          <th>Trạng thái</th>
+          <th class="text-end">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for nhom in ds_nhom %}
+        <tr>
+          <td class="fw-semibold">{{ nhom.tenNhom }}</td>
+          <td>{{ nhom.thanhviennhom_set.count }} thành viên</td>
+          <td>
+            {% if nhom.luuTru %}
+              <span class="badge-status-archived">Đã lưu trữ</span>
+            {% else %}
+              <span class="badge-status-open">Đang mở</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            {% if la_gv_phu_trach %}
+              <a href="{% url 'groups:quan_ly_thanh_vien' nhom.maNhom %}" class="btn btn-sm btn-ued-primary">Quản lý thành viên</a>
+              {% if not nhom.luuTru %}
+              <form method="post" action="{% url 'groups:luu_tru_nhom' nhom.maNhom %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Lưu trữ</button>
+              </form>
+              {% endif %}
+            {% else %}
+              {% if nhom.maNhom in nhom_da_tham_gia %}
+                <span class="badge bg-success py-2 px-3">Đã tham gia nhóm</span>
+              {% elif not nhom.luuTru %}
+                <form method="post" action="{% url 'groups:tham_gia_nhom' nhom.maNhom %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-ued-primary">Tham gia nhóm</button>
+                </form>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4" class="text-center text-muted py-4">Chưa có nhóm học tập nào trong lớp này.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if la_gv_phu_trach %}
+<div class="modal fade" id="modalTaoNhom" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="post" action="{% url 'groups:tao_nhom' lop.maLopHocPhan %}" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" style="color: #16489A;">Khởi tạo nhóm học tập</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Lớp học phần</label>
+          <input type="text" class="form-control" value="{{ lop.tenLopHocPhan }} ({{ lop.kyHieuLop }})" disabled>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Tên nhóm học tập <span class="text-danger">*</span></label>
+          <input type="text" name="ten_nhom" class="form-control" placeholder="VD: Nhóm 1 - Cạp Nong Cạp Nia" required>
+        </div>
+        <div class="alert alert-light border small mb-0">
+          Hệ thống sẽ tự động khởi tạo Bảng Kanban (3 cột: <em>Cần làm</em>, <em>Đang làm</em>, <em>Hoàn thành</em>) ngay khi nhóm được tạo.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+        <button type="submit" class="btn btn-ued-primary">Tạo nhóm</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

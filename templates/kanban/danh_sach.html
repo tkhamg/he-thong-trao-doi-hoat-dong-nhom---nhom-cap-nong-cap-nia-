@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Danh sách không gian làm việc nhóm{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold text-primary mb-0">Không gian làm việc nhóm của tôi</h4>
+</div>
+
+<div class="row g-3">
+    {% for item in ket_qua %}
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <h5 class="card-title fw-bold mb-1">{{ item.nhom.tenNhom }}</h5>
+                        <p class="text-muted small mb-0">Lớp: {{ item.nhom.maLopHocPhan.tenLopHocPhan }}</p>
+                    </div>
+                    {% if item.tre_han > 0 %}
+                        <span class="badge bg-danger">{{ item.tre_han }} việc trễ hạn</span>
+                    {% else %}
+                        <span class="badge bg-success">Đúng tiến độ</span>
+                    {% endif %}
+                </div>
+
+                <div class="my-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>Tiến độ hoàn thành ({{ item.tong_nv }} nhiệm vụ)</span>
+                        <strong>{{ item.tien_do_tb }}%</strong>
+                    </div>
+                    <div class="progress" style="height: 8px;">
+                        <div class="progress-bar bg-primary" style="width: {{ item.tien_do_tb|stringformat:'f' }}%;"></div>
+                    </div>
+                </div>
+
+                <a href="{% url 'kanban:board' item.nhom.maNhom %}" class="btn btn-primary btn-sm w-100">
+                    Mở bảng Kanban
+                </a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info">Bạn chưa tham gia nhóm học tập nào.</div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
