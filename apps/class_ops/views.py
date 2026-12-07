@@ -2,12 +2,13 @@ import hashlib
 import secrets
 from datetime import timedelta
 from django.views import View
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 from django.conf import settings
-from core.mixins import RoleRequiredMixin, CourseMemberOrOwnerMixin
+from core.mixins import ActiveSessionMixin, RoleRequiredMixin
 from core.models import TaiKhoan, PhienDangNhap, LopHocPhan, ThamGiaLop
 from . import services
 
@@ -15,8 +16,7 @@ from . import services
 def dev_switch_role_view(request, role):
     """
     Hàm hỗ trợ test cục bộ (chỉ chạy khi DEBUG=True):
-    Tạo một phiên đăng nhập thật trong bảng PhienDangNhap cho vai trò được chọn
-    để vượt qua ActiveSessionMixin của nhóm mà không cần đợi code trang Login.
+    Tạo phiên đăng nhập thật trong bảng PhienDangNhap cho vai trò được chọn.
     """
     if not settings.DEBUG:
         return redirect('/')
@@ -37,7 +37,6 @@ def dev_switch_role_view(request, role):
     request.session['ma_phien'] = phien.maPhien
     messages.success(request, f"Đã chuyển sang phiên test: {tk.hoTen} ({role})")
 
-    # Chuyển về trang phù hợp với vai trò
     if role == 'quan_tri_vien':
         return redirect('class_ops:quan_ly_tai_khoan')
     lop = LopHocPhan.objects.first()
@@ -57,7 +56,7 @@ class QuanLyTaiKhoanView(RoleRequiredMixin, View):
         trang_thai = request.GET.get('trang_thai', '')
 
         ds_tai_khoan = services.lay_danh_sach_tai_khoan(tu_khoa, vai_tro, trang_thai)
-        paginator = Paginator(ds_tai_khoan, 6)  # 6 dòng/trang giống wireframe Màn hình 18
+        paginator = Paginator(ds_tai_khoan, 6)
         page_obj = paginator.get_page(request.GET.get('page', 1))
 
         return render(request, 'class_ops/quan_ly_tai_khoan.html', {
@@ -85,7 +84,24 @@ class ToggleKhoaTaiKhoanView(RoleRequiredMixin, View):
 
 # --- VIEW THÔNG BÁO LỚP HỌC PHẦN (MOD-06-01 & MOD-06-02) ---
 
-class ThongBaoLopView(CourseMemberOrOwnerMixin, View):
+class ThongBaoLopView(ActiveSessionMixin, View):
+    def _kiem_tra_quyen_lop(self, user, lop):
+        la_gv_phu_trach = (
+            user.vaiTro == 'giang_vien'
+            and lop.maGiangVien_id == user.maTaiKhoan
+        )
+        la_sv_trong_lop = (
+            user.vaiTro == 'sinh_vien'
+            and ThamGiaLop.objects.filter(
+                maLopHocPhan=lop,
+                maSinhVien_id=user.maTaiKhoan,
+                trangThai='da_duyet'
+            ).exists()
+        )
+        if not (la_gv_phu_trach or la_sv_trong_lop or user.vaiTro == 'quan_tri_vien'):
+            raise PermissionDenied("Bạn không thuộc lớp học phần này.")
+        return la_gv_phu_trach
+
     def _get_ds_lop_cua_toi(self, user):
         if user.vaiTro == 'giang_vien':
             return LopHocPhan.objects.filter(maGiangVien_id=user.maTaiKhoan)
@@ -95,18 +111,20 @@ class ThongBaoLopView(CourseMemberOrOwnerMixin, View):
         return LopHocPhan.objects.filter(maLopHocPhan__in=lop_ids)
 
     def get(self, request, ma_lop_hoc_phan):
-        lop = request.lop_hoc_phan
+        lop = get_object_or_404(LopHocPhan, maLopHocPhan=ma_lop_hoc_phan)
+        co_quyen_dang = self._kiem_tra_quyen_lop(request.current_user, lop)
         ds_thong_bao = services.lay_danh_sach_thong_bao(lop)
         return render(request, 'class_ops/thong_bao_lop.html', {
             'current_user': request.current_user,
             'lop': lop,
-            'co_quyen_dang': request.is_course_owner,
+            'co_quyen_dang': co_quyen_dang,
             'ds_thong_bao': ds_thong_bao,
             'ds_lop_cua_toi': self._get_ds_lop_cua_toi(request.current_user),
         })
 
     def post(self, request, ma_lop_hoc_phan):
-        lop = request.lop_hoc_phan
+        lop = get_object_or_404(LopHocPhan, maLopHocPhan=ma_lop_hoc_phan)
+        self._kiem_tra_quyen_lop(request.current_user, lop)
         tieu_de = request.POST.get('tieu_de')
         noi_dung = request.POST.get('noi_dung')
         try:
