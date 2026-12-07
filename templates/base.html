@@ -29,13 +29,11 @@
             overflow-x: hidden;
         }
 
-        /* Layout khung chính */
         .app-wrapper {
             display: flex;
             min-height: 100vh;
         }
 
-        /* Sidebar cố định bên trái */
         .app-sidebar {
             width: var(--sidebar-width);
             background-color: var(--sidebar-bg);
@@ -120,7 +118,6 @@
             font-weight: 600;
         }
 
-        /* Khung Icon bo góc thẩm mỹ */
         .icon-box {
             width: 34px;
             height: 34px;
@@ -133,7 +130,6 @@
             transition: all 0.2s ease;
         }
 
-        /* Màu sắc từng nhóm icon bo góc (mỗi chức năng 1 màu, dùng chung cho cả 3 vai trò) */
         .icon-blue   { background-color: #e0f2fe; color: #0284c7; }
         .icon-indigo { background-color: #e0e7ff; color: #4338ca; }
         .icon-green  { background-color: #dcfce7; color: #15803d; }
@@ -149,14 +145,12 @@
             box-shadow: 0 3px 8px rgba(13, 110, 253, 0.3);
         }
 
-        /* Khu vực tài khoản ở đáy Sidebar */
         .sidebar-footer {
             padding: 1rem;
             border-top: 1px solid var(--border-color);
             background-color: #fafbfd;
         }
 
-        /* Vùng nội dung chính bên phải */
         .app-main {
             flex: 1;
             margin-left: var(--sidebar-width);
@@ -165,7 +159,6 @@
             min-width: 0;
         }
 
-        /* Topbar thanh mảnh phía trên nội dung */
         .app-topbar {
             height: 64px;
             background-color: rgba(255, 255, 255, 0.9);
@@ -185,7 +178,6 @@
             flex: 1;
         }
 
-        /* Responsive cho màn hình nhỏ */
         @media (max-width: 991.98px) {
             .app-sidebar {
                 transform: translateX(-100%);
@@ -202,12 +194,11 @@
 </head>
 <body>
 
-{% with role=request.current_user.vaiTro|default:"" %}
+{% with role=request.session.user_role|default:"" %}
 <div class="app-wrapper">
 
     <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) ==================== -->
     <aside class="app-sidebar" id="appSidebar">
-        <!-- Logo & Tên hệ thống -->
         <a href="/" class="sidebar-brand">
             <div class="brand-logo-box">
                 <i class="bi bi-mortarboard-fill"></i>
@@ -218,7 +209,6 @@
             </div>
         </a>
 
-        <!-- Danh sách Menu: cùng tên gọi, cùng icon cho cả 3 vai trò -->
         <div class="sidebar-menu">
 
             {% if role == 'quan_tri_vien' or '/quan-tri/' in request.path %}
@@ -258,26 +248,26 @@
                 </a>
 
                 <div class="menu-section-title">Cá nhân</div>
-                <a href="#" class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
+                <a href="{% url 'accounts:login' %}" class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-slate"><i class="bi bi-person-vcard-fill"></i></span>
                     <span>Hồ sơ cá nhân</span>
                 </a>
 
             {% else %}
-                <!-- ===== GIẢNG VIÊN & SINH VIÊN (dùng chung menu) ===== -->
+                <!-- ===== GIẢNG VIÊN & SINH VIÊN ===== -->
                 <div class="menu-section-title">Học tập & Giảng dạy</div>
-                <a href="{% if role == 'giang_vien' or '/giang-vien/' in request.path %}/courses/giang-vien/lop-hoc-phan/{% else %}/courses/sinh-vien/tham-gia-lop/{% endif %}"
-                   class="nav-item-custom {% if '/courses/' in request.path %}active{% endif %}">
+                <a href="/class-ops/"
+                   class="nav-item-custom {% if '/class-ops/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-teal"><i class="bi bi-journal-bookmark-fill"></i></span>
                     <span>Lớp học phần</span>
                 </a>
-                <a href="#" class="nav-item-custom {% if '/groups/' in request.path %}active{% endif %}">
+                <a href="/groups/" class="nav-item-custom {% if '/groups/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-indigo"><i class="bi bi-people-fill"></i></span>
                     <span>Nhóm học tập</span>
                 </a>
 
                 <div class="menu-section-title">Không gian làm việc</div>
-                <a href="#" class="nav-item-custom {% if '/kanban/' in request.path %}active{% endif %}">
+                <a href="{% url 'kanban:danh_sach' %}" class="nav-item-custom {% if '/kanban/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-green"><i class="bi bi-kanban-fill"></i></span>
                     <span>Bảng Kanban</span>
                 </a>
@@ -297,7 +287,8 @@
                 </a>
 
                 <div class="menu-section-title">Cá nhân</div>
-                <a href="#" class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
+                <a href="{% if role == 'giang_vien' %}{% url 'accounts:profile_gv' %}{% else %}{% url 'accounts:profile_sv' %}{% endif %}"
+                   class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-slate"><i class="bi bi-person-vcard-fill"></i></span>
                     <span>Hồ sơ cá nhân</span>
                 </a>
@@ -314,27 +305,34 @@
                     </div>
                     <div class="text-truncate">
                         <div class="fw-semibold small text-dark text-truncate">
-                            {{ request.current_user.hoTen|default:"Tài khoản Kiểm thử" }}
+                            {{ request.session.user_name|default:"Chưa đăng nhập" }}
                         </div>
-                        {% if role == 'quan_tri_vien' or '/quan-tri/' in request.path %}
+                        {% if role == 'quan_tri_vien' %}
                             <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" style="font-size: 0.68rem;">Quản trị viên</span>
-                        {% elif role == 'giang_vien' or '/giang-vien/' in request.path %}
+                        {% elif role == 'giang_vien' %}
                             <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.68rem;">Giảng viên</span>
-                        {% else %}
+                        {% elif role == 'sinh_vien' %}
                             <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle" style="font-size: 0.68rem;">Sinh viên</span>
+                        {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle" style="font-size: 0.68rem;">Khách</span>
                         {% endif %}
                     </div>
                 </div>
-                <a href="#" class="btn btn-sm btn-outline-danger rounded-3" title="Đăng xuất hệ thống">
-                    <i class="bi bi-box-arrow-right"></i>
-                </a>
+                {% if request.session.ma_phien %}
+                    <a href="{% url 'accounts:logout' %}" class="btn btn-sm btn-outline-danger rounded-3" title="Đăng xuất hệ thống">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </a>
+                {% else %}
+                    <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-outline-primary rounded-3" title="Đăng nhập hệ thống">
+                        <i class="bi bi-box-arrow-in-right"></i>
+                    </a>
+                {% endif %}
             </div>
         </div>
     </aside>
 
     <!-- ==================== VÙNG NỘI DUNG CHÍNH BÊN PHẢI ==================== -->
     <div class="app-main">
-        <!-- Thanh Topbar phía trên -->
         <header class="app-topbar">
             <div class="d-flex align-items-center gap-3">
                 <button class="btn btn-light border d-lg-none rounded-3" type="button" onclick="toggleSidebar()">
@@ -346,27 +344,15 @@
                 </div>
             </div>
 
-            <!-- Bộ chuyển nhanh chế độ xem thử khi chưa ghép Login (Sẽ ẩn khi đẩy login thật) -->
             <div class="d-flex align-items-center gap-2">
-                <span class="text-muted small d-none d-md-inline">Chế độ xem phân hệ:</span>
-                <div class="btn-group btn-group-sm" role="group">
-                    <a href="/courses/giang-vien/lop-hoc-phan/"
-                       class="btn {% if '/giang-vien/' in request.path %}btn-primary{% else %}btn-outline-secondary{% endif %}">
-                        GV
-                    </a>
-                    <a href="/courses/sinh-vien/tham-gia-lop/"
-                       class="btn {% if '/sinh-vien/' in request.path %}btn-primary{% else %}btn-outline-secondary{% endif %}">
-                        SV
-                    </a>
-                    <a href="/quan-tri/"
-                       class="btn {% if '/quan-tri/' in request.path %}btn-primary{% else %}btn-outline-secondary{% endif %}">
-                        QTV
-                    </a>
-                </div>
+                {% if request.session.ma_phien %}
+                    <span class="text-muted small">Xin chào, <strong class="text-dark">{{ request.session.user_name }}</strong></span>
+                {% else %}
+                    <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-primary rounded-3">Đăng nhập</a>
+                {% endif %}
             </div>
         </header>
 
-        <!-- Khung hiển thị nội dung từng trang -->
         <main class="content-container">
             {% if messages %}
                 {% for message in messages %}
