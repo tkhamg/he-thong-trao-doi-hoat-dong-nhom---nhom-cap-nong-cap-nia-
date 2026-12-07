@@ -4,7 +4,8 @@ from . import views
 app_name = 'groups'
 
 urlpatterns = [
-    
+
+    path('', views.GroupsIndexView.as_view(), name='index'),
     # MOD-03-02: Xem danh sách nhóm học tập trong lớp học phần (Màn hình 6)
     path('lop/<int:ma_lop>/nhom/', views.DanhSachNhomView.as_view(), name='danh_sach_nhom'),
     # MOD-03-01: Giảng viên tạo nhóm học tập mới (Màn hình 7)
