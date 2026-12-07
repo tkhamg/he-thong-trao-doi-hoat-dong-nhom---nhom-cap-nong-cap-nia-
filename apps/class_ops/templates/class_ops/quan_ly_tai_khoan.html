@@ -1,0 +1,126 @@
+{% extends "class_ops/base_ued.html" %}
+{% block title %}Quản lí tài khoản — EDUGroup{% endblock %}
+
+{% block sidebar %}
+  <a href="{% url 'class_ops:quan_ly_tai_khoan' %}"
+     class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-[#F3E8FF] text-[#6D28D9] font-semibold text-sm">
+    <span class="w-2.5 h-2.5 rounded-full bg-[#6D28D9]"></span> Quản lí tài khoản
+  </a>
+  <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-50 text-sm">
+    <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Nhật ký tài khoản
+  </a>
+  <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-50 text-sm">
+    <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Thống kê tổng quan
+  </a>
+{% endblock %}
+
+{% block content %}
+  <h1 class="text-xl font-bold text-slate-900 mb-4">Quản lí tài khoản</h1>
+
+  <form method="GET" class="flex flex-wrap items-center gap-3 mb-4">
+    <input type="text" name="q" value="{{ tu_khoa }}"
+           placeholder="Tìm theo mã / họ tên / email"
+           class="w-72 px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#6D28D9]">
+
+    <select name="vai_tro" onchange="this.form.submit()"
+            class="px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-700">
+      <option value="">Vai trò: Tất cả</option>
+      <option value="sinh_vien" {% if vai_tro == 'sinh_vien' %}selected{% endif %}>Sinh viên</option>
+      <option value="giang_vien" {% if vai_tro == 'giang_vien' %}selected{% endif %}>Giảng viên</option>
+      <option value="quan_tri_vien" {% if vai_tro == 'quan_tri_vien' %}selected{% endif %}>Quản trị</option>
+    </select>
+
+    <select name="trang_thai" onchange="this.form.submit()"
+            class="px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-700">
+      <option value="">Trạng thái: Tất cả</option>
+      <option value="hoat_dong" {% if trang_thai == 'hoat_dong' %}selected{% endif %}>Hoạt động</option>
+      <option value="bi_khoa" {% if trang_thai == 'bi_khoa' %}selected{% endif %}>Đã khóa</option>
+    </select>
+
+    <button type="submit" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-700">
+      Tìm kiếm
+    </button>
+  </form>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+    <table class="w-full text-left border-collapse text-sm">
+      <thead>
+        <tr class="bg-[#F1F5F9] text-slate-700 font-semibold border-b border-slate-200">
+          <th class="py-3 px-4">Mã</th>
+          <th class="py-3 px-4">Họ tên</th>
+          <th class="py-3 px-4">Vai trò</th>
+          <th class="py-3 px-4">Khoa</th>
+          <th class="py-3 px-4">Trạng thái</th>
+          <th class="py-3 px-4">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        {% for tk in page_obj %}
+        <tr class="hover:bg-slate-50">
+          <td class="py-3.5 px-4 font-medium text-slate-900">{{ tk.ma_dinh_danh }}</td>
+          <td class="py-3.5 px-4">
+            <div class="font-medium text-slate-900">{{ tk.hoTen }}</div>
+            <div class="text-xs text-slate-500">{{ tk.email }}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            {% if tk.vaiTro == 'sinh_vien' %}Sinh viên
+            {% elif tk.vaiTro == 'giang_vien' %}Giảng viên
+            {% else %}Quản trị{% endif %}
+          </td>
+          <td class="py-3.5 px-4 text-slate-600">{{ tk.ten_khoa }}</td>
+          <td class="py-3.5 px-4">
+            {% if not tk.biKhoa %}
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#15803D]">Hoạt động</span>
+            {% else %}
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[#FEE2E2] text-[#DC2626]">Đã khóa</span>
+            {% endif %}
+          </td>
+          <td class="py-3.5 px-4">
+            {% if tk.vaiTro != 'quan_tri_vien' %}
+              <form method="POST" action="{% url 'class_ops:toggle_lock' tk.maTaiKhoan %}" class="inline"
+                    onsubmit="return confirm('Xác nhận thay đổi trạng thái khóa của tài khoản {{ tk.hoTen }}?');">
+                {% csrf_token %}
+                {% if not tk.biKhoa %}
+                  <button type="submit" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#DC2626] text-white hover:bg-red-700 cursor-pointer">
+                    Khóa
+                  </button>
+                {% else %}
+                  <button type="submit" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#6D28D9] text-white hover:bg-purple-800 cursor-pointer">
+                    Mở khóa
+                  </button>
+                {% endif %}
+              </form>
+            {% else %}
+              <span class="text-xs text-slate-400">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" class="py-8 text-center text-slate-500">Không tìm thấy tài khoản phù hợp.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-between text-sm text-slate-600">
+      <div>Hiển thị {{ page_obj.start_index|default:0 }}-{{ page_obj.end_index|default:0 }} / {{ total_count }} tài khoản</div>
+      <div class="flex items-center gap-1">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}&q={{ tu_khoa }}&vai_tro={{ vai_tro }}&trang_thai={{ trang_thai }}"
+             class="px-2.5 py-1 border border-slate-300 rounded hover:bg-slate-50">‹</a>
+        {% endif %}
+        {% for num in page_obj.paginator.page_range %}
+          <a href="?page={{ num }}&q={{ tu_khoa }}&vai_tro={{ vai_tro }}&trang_thai={{ trang_thai }}"
+             class="px-3 py-1 border rounded {% if page_obj.number == num %}bg-[#6D28D9] text-white border-[#6D28D9] font-semibold{% else %}border-slate-300 hover:bg-slate-50{% endif %}">
+            {{ num }}
+          </a>
+        {% endfor %}
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}&q={{ tu_khoa }}&vai_tro={{ vai_tro }}&trang_thai={{ trang_thai }}"
+             class="px-2.5 py-1 border border-slate-300 rounded hover:bg-slate-50">›</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}
