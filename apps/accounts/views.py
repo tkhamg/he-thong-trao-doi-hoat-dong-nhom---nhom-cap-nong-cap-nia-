@@ -73,6 +73,11 @@ def dang_ky(request):
             messages.error(request, "Vui lòng điền đầy đủ tất cả các trường bắt buộc.")
             return render_register()
 
+        # Ràng buộc riêng cho Sinh viên: Mã sinh viên chỉ gồm số và đúng 10 chữ số
+        if vai_tro == 'sinh_vien' and not (ma_dinh_danh.isdecimal() and len(ma_dinh_danh) == 10):
+            messages.error(request, "Mã sinh viên phải gồm đúng 10 chữ số (##########).")
+            return render_register()
+
         if len(ma_dinh_danh) > 30 or len(ho_ten) > 150 or len(email) > 254 or len(mat_khau) > 256:
             messages.error(request, "Thông tin nhập vượt quá độ dài cho phép.")
             return render_register()
