@@ -202,9 +202,10 @@
 </head>
 <body>
 
-{% with role=request.current_user.vaiTro|default:"" %}
+{% with role=request.current_user.vaiTro|default:request.session.user_role|default:"" %}
 <div class="app-wrapper">
 
+    {% if request.current_user or request.session.ma_phien %}
     <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) ==================== -->
     <aside class="app-sidebar" id="appSidebar">
         <!-- Logo & Tên hệ thống -->
@@ -271,13 +272,13 @@
                     <span class="icon-box icon-teal"><i class="bi bi-journal-bookmark-fill"></i></span>
                     <span>Lớp học phần</span>
                 </a>
-                <a href="#" class="nav-item-custom {% if '/groups/' in request.path %}active{% endif %}">
+                <a href="/groups/" class="nav-item-custom {% if '/groups/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-indigo"><i class="bi bi-people-fill"></i></span>
                     <span>Nhóm học tập</span>
                 </a>
 
                 <div class="menu-section-title">Không gian làm việc</div>
-                <a href="#" class="nav-item-custom {% if '/kanban/' in request.path %}active{% endif %}">
+                <a href="{% url 'kanban:danh_sach' %}" class="nav-item-custom {% if '/kanban/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-green"><i class="bi bi-kanban-fill"></i></span>
                     <span>Bảng Kanban</span>
                 </a>
@@ -315,7 +316,7 @@
                     </div>
                     <div class="text-truncate">
                         <div class="fw-semibold small text-dark text-truncate">
-                            {{ request.current_user.hoTen|default:"Tài khoản Kiểm thử" }}
+                            {{ request.current_user.hoTen|default:request.session.user_name|default:"Người dùng" }}
                         </div>
                         {% if role == 'quan_tri_vien' or '/quan-tri/' in request.path %}
                             <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" style="font-size: 0.68rem;">Quản trị viên</span>
@@ -335,9 +336,11 @@
             </div>
         </div>
     </aside>
+    {% endif %}
 
     <!-- ==================== VÙNG NỘI DUNG CHÍNH BÊN PHẢI ==================== -->
-    <div class="app-main">
+    <div class="app-main" {% if not request.current_user and not request.session.ma_phien %}style="margin-left: 0;"{% endif %}>
+        {% if request.current_user or request.session.ma_phien %}
         <!-- Thanh Topbar phía trên -->
         <header class="app-topbar">
             <div class="d-flex align-items-center gap-3">
@@ -349,7 +352,8 @@
                     <span>Học kỳ hiện tại: <strong class="text-dark">HK1 2026-2027</strong></span>
                 </div>
             </div>
-            </header>
+        </header>
+        {% endif %}
 
         <!-- Khung hiển thị nội dung từng trang -->
         <main class="content-container">
