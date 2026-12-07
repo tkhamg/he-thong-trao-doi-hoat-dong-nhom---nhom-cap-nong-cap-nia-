@@ -11,28 +11,7 @@ from core.models import (
     BangCongViec, CotCongViec, PhanCongNhiemVu
 )
 
-class GroupsIndexView(ActiveSessionMixin, View):
-    """Điều hướng từ menu thanh bên (/groups/) tới danh sách nhóm của lớp học phần"""
-    def get(self, request):
-        user_id = request.session.get('ma_tai_khoan')
-        vai_tro = request.session.get('vai_tro')
 
-        if vai_tro == 'giang_vien':
-            lop = LopHocPhan.objects.filter(maGiangVien_id=user_id).first()
-        else:
-            tham_gia = ThamGiaLop.objects.filter(
-                maSinhVien_id=user_id, trangThai='da_duyet'
-            ).select_related('maLopHocPhan').first()
-            lop = tham_gia.maLopHocPhan if tham_gia else None
-
-        if not lop:
-            lop = LopHocPhan.objects.first()
-
-        if lop:
-            return redirect('groups:danh_sach_nhom', ma_lop=lop.maLopHocPhan)
-
-        messages.warning(request, "Hiện chưa có lớp học phần nào để hiển thị nhóm học tập.")
-        return redirect('/')
 
 class DanhSachNhomView(ActiveSessionMixin, View):
     """MOD-03-02: Hiển thị danh sách nhóm học tập trong lớp (Màn hình 6)"""

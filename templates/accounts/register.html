@@ -1,16 +1,14 @@
-{% extends 'base.html' %}
+{% extends 'accounts/base_auth.html' %}
 {% block title %}Đăng ký tài khoản - EDUGroup UED{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center mt-4 mb-5">
     <div class="col-md-6 col-lg-5">
-        <div class="card shadow-sm border-0">
+        <div class="card auth-card shadow-sm">
             <div class="card-body p-4">
                 <div class="text-center mb-3">
                     <h4 class="fw-bold text-primary mb-1">Đăng ký tài khoản</h4>
-                    <p class="text-muted small">Chọn vai trò phù hợp để tạo tài khoản</p>
                 </div>
-
                 <ul class="nav nav-pills nav-fill mb-4 bg-light p-1 rounded" role="tablist">
                     <li class="nav-item">
                         <button class="nav-link {% if active_tab != 'giang_vien' %}active{% endif %} fw-semibold"
@@ -29,25 +27,25 @@
                             <input type="hidden" name="vai_tro" value="sinh_vien">
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Mã sinh viên *</label>
-                                <input type="text" name="ma_dinh_danh" class="form-control" placeholder="VD: 24SPT001" required>
+                                <input type="text" name="ma_dinh_danh" class="form-control" maxlength="30" autocomplete="off" placeholder="Nhập mã sinh viên" required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Họ và tên *</label>
-                                <input type="text" name="ho_ten" class="form-control" placeholder="Phan Thị Cẩm Tú" required>
+                                <input type="text" name="ho_ten" class="form-control" maxlength="150" autocomplete="name" placeholder="Họ và tên" required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Email *</label>
-                                <input type="email" name="email" class="form-control" placeholder="camtu@ued.udn.vn" required>
+                                <input type="email" name="email" class="form-control" maxlength="254" autocomplete="email" placeholder="Nhập email" required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Mật khẩu *</label>
-                                <input type="password" name="mat_khau" class="form-control" placeholder="Ít nhất 8 ký tự" required>
+                                <input type="password" name="mat_khau" class="form-control" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Ít nhất 12 ký tự" required>
                             </div>
                             <div class="mb-4">
                                 <label class="form-label fw-semibold small">Xác nhận mật khẩu *</label>
-                                <input type="password" name="xac_nhan_mat_khau" class="form-control" required>
+                                <input type="password" name="xac_nhan_mat_khau" class="form-control" minlength="12" maxlength="256" autocomplete="new-password" required>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">Đăng ký Sinh viên</button>
+                            <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">Đăng ký</button>
                         </form>
                     </div>
 
@@ -57,25 +55,25 @@
                             <input type="hidden" name="vai_tro" value="giang_vien">
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Mã giảng viên *</label>
-                                <input type="text" name="ma_dinh_danh" class="form-control" placeholder="VD: GV001" required>
+                                <input type="text" name="ma_dinh_danh" class="form-control" maxlength="30" autocomplete="off" placeholder="Nhập mã giảng viên" required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Họ và tên *</label>
-                                <input type="text" name="ho_ten" class="form-control" placeholder="TS. Đặng Hùng Vĩ" required>
+                                <input type="text" name="ho_ten" class="form-control" maxlength="150" autocomplete="name" placeholder="Họ và tên" required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Email *</label>
-                                <input type="email" name="email" class="form-control" placeholder="giangvien@ued.udn.vn" required>
+                                <input type="email" name="email" class="form-control" maxlength="254" autocomplete="email" placeholder="Nhập email" required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Mật khẩu *</label>
-                                <input type="password" name="mat_khau" class="form-control" placeholder="Ít nhất 8 ký tự" required>
+                                <input type="password" name="mat_khau" class="form-control" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Ít nhất 12 ký tự" required>
                             </div>
                             <div class="mb-4">
                                 <label class="form-label fw-semibold small">Xác nhận mật khẩu *</label>
-                                <input type="password" name="xac_nhan_mat_khau" class="form-control" required>
+                                <input type="password" name="xac_nhan_mat_khau" class="form-control" minlength="12" maxlength="256" autocomplete="new-password" required>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">Đăng ký Giảng viên</button>
+                            <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">Đăng ký</button>
                         </form>
                     </div>
                 </div>

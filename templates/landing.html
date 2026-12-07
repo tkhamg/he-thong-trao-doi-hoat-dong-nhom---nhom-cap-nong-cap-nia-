@@ -268,8 +268,16 @@
       </a>
 
       <div class="d-flex align-items-center gap-2">
-        <a href="/accounts/login/" class="btn btn-outline-clean">Đăng nhập</a>
-        <a href="/accounts/register/" class="btn btn-primary-soft">Đăng ký</a>
+        {% if current_user %}
+          <a href="{{ profile_url }}" class="btn btn-outline-clean">Hồ sơ của tôi</a>
+          <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary-soft">Đăng xuất</button>
+          </form>
+        {% else %}
+          <a href="{% url 'accounts:login' %}" class="btn btn-outline-clean">Đăng nhập</a>
+          <a href="{% url 'accounts:register' %}" class="btn btn-primary-soft">Đăng ký</a>
+        {% endif %}
       </div>
     </div>
   </nav>
@@ -291,12 +299,14 @@
               cả nhóm giữ nhịp làm việc đều đặn, nắm bắt tiến độ tức thì và chốt kết quả đúng hạn.
             </p>
             <div class="d-flex flex-wrap gap-2">
-              <a href="/accounts/register/" class="btn btn-primary-soft">
-                Đăng ký tài khoản miễn phí
-              </a>
-              <a href="/accounts/login/" class="btn btn-outline-clean">
-                <i class="bi bi-box-arrow-in-right me-1"></i> Đăng nhập ngay
-              </a>
+              {% if current_user %}
+                <a href="{{ profile_url }}" class="btn btn-primary-soft">Mở hồ sơ của tôi</a>
+              {% else %}
+                <a href="{% url 'accounts:register' %}" class="btn btn-primary-soft">Đăng ký tài khoản miễn phí</a>
+                <a href="{% url 'accounts:login' %}" class="btn btn-outline-clean">
+                  <i class="bi bi-box-arrow-in-right me-1"></i> Đăng nhập ngay
+                </a>
+              {% endif %}
             </div>
           </div>
 
@@ -380,7 +390,9 @@
           <h2 class="h5 fw-bold mb-1">Sẵn sàng đưa việc nhóm vào nề nếp?</h2>
         </div>
         <div class="d-flex flex-wrap gap-2">
-          <a href="/accounts/login/" class="btn btn-primary-soft">Bắt đầu</a>
+          <a href="{% if current_user %}{{ profile_url }}{% else %}{% url 'accounts:login' %}{% endif %}" class="btn btn-primary-soft">
+            {% if current_user %}Mở hồ sơ{% else %}Bắt đầu{% endif %}
+          </a>
         </div>
       </div>
     </section>
