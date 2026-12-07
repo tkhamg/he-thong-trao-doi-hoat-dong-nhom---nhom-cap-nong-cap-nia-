@@ -4,6 +4,8 @@ from . import views
 app_name = 'kanban'
 
 urlpatterns = [
+    path('', views.danh_sach_kanban, name='danh_sach'),
+    path('lop/<int:ma_lop>/tien-do/', views.tien_do_nhom_giang_vien, name='tien_do_lop'),
     path('nhom/<int:ma_nhom>/', views.kanban_board, name='board'),
     path('nhom/<int:ma_nhom>/cot/tao/', views.tao_cot, name='tao_cot'),
     path('nhom/<int:ma_nhom>/cot/<int:ma_cot>/doi-ten/', views.doi_ten_cot, name='doi_ten_cot'),

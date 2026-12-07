@@ -177,3 +177,55 @@ def xoa_nhiem_vu(request, ma_nhom, ma_nv):
         nv.delete()
         messages.warning(request, f"Đã xóa nhiệm vụ '{tieu_de}'.")
     return redirect('kanban:board', ma_nhom=ma_nhom)
+def danh_sach_kanban(request):
+    """MOD-04-01: Danh sách các nhóm học tập và bảng Kanban sinh viên đang tham gia."""
+    nguoi_dung = _lay_nguoi_thao_tac(request)
+    ds_nhom = NhomHocTap.objects.select_related('maLopHocPhan').all()
+
+    if nguoi_dung and hasattr(nguoi_dung, 'hososinhvien'):
+        nhom_ids = ThanhVienNhom.objects.filter(
+            maSinhVien=nguoi_dung.hososinhvien
+        ).values_list('maNhom_id', flat=True)
+        if nhom_ids:
+            ds_nhom = ds_nhom.filter(maNhom__in=nhom_ids)
+
+    now = timezone.now()
+    ket_qua = []
+    for nhom in ds_nhom:
+        nv_qs = NhiemVu.objects.filter(maNhom=nhom)
+        tong_nv = nv_qs.count()
+        tien_do_tb = round(nv_qs.aggregate(tb=Avg('tienDo'))['tb'] or 0, 1)
+        tre_han = nv_qs.filter(hanHoanThanh__lt=now, tienDo__lt=100).count()
+        ket_qua.append({
+            'nhom': nhom,
+            'tong_nv': tong_nv,
+            'tien_do_tb': tien_do_tb,
+            'tre_han': tre_han,
+        })
+
+    return render(request, 'kanban/danh_sach.html', {'ket_qua': ket_qua})
+
+
+def tien_do_nhom_giang_vien(request, ma_lop):
+    """Màn hình 14: Giảng viên theo dõi tiến độ và cảnh báo trễ hạn của các nhóm trong lớp học phần."""
+    ds_nhom = NhomHocTap.objects.filter(maLopHocPhan_id=ma_lop).select_related('maLopHocPhan')
+    now = timezone.now()
+    du_lieu_nhom = []
+    for nhom in ds_nhom:
+        nv_qs = NhiemVu.objects.filter(maNhom=nhom)
+        tong_nv = nv_qs.count()
+        hoan_thanh = nv_qs.filter(tienDo=100).count()
+        tre_han = nv_qs.filter(hanHoanThanh__lt=now, tienDo__lt=100).count()
+        tien_do_tb = round(nv_qs.aggregate(tb=Avg('tienDo'))['tb'] or 0, 1)
+        du_lieu_nhom.append({
+            'nhom': nhom,
+            'tong_nv': tong_nv,
+            'hoan_thanh': hoan_thanh,
+            'tre_han': tre_han,
+            'tien_do_tb': tien_do_tb,
+        })
+
+    return render(request, 'kanban/tien_do_lop.html', {
+        'du_lieu_nhom': du_lieu_nhom,
+        'ma_lop': ma_lop,
+    }) 
