@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 from apps.accounts import views as account_views
@@ -10,4 +12,4 @@ urlpatterns = [
     path('groups/', include('apps.groups.urls')),
     path('kanban/', include('apps.kanban.urls')),
     path('', include('apps.class_ops.urls')),
-]
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
