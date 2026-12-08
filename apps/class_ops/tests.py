@@ -10,9 +10,11 @@ from core.models import (
     HoSoSinhVien,
     HocKy,
     LopHocPhan,
+    NhomHocTap,
     PhienDangNhap,
     TaiKhoan,
     ThamGiaLop,
+    ThanhVienNhom,
     ThongBao,
     ThongBaoDaDoc,
     YeuCauVangMat,
@@ -567,3 +569,123 @@ class CourseOperationsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Bạn chưa được phân công phụ trách lớp học phần nào.')
+
+    def test_teacher_selects_course_before_seeing_its_groups(self):
+        group_one = NhomHocTap.objects.create(
+            maLopHocPhan=self.course_one,
+            tenNhom='Nhóm lớp một',
+        )
+        NhomHocTap.objects.create(
+            maLopHocPhan=self.course_two,
+            tenNhom='Nhóm lớp hai',
+        )
+        self.login_as(self.teacher)
+
+        response = self.client.get(reverse('class_ops:danh_gia_tong_quan'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context['lop_hien_tai'])
+        self.assertIsNone(response.context['nhom'])
+        self.assertContains(response, self.course_one.kyHieuLop)
+        self.assertContains(response, self.course_two.kyHieuLop)
+
+        response = self.client.get(
+            reverse('class_ops:danh_gia_tong_quan'),
+            {'ma_lop_hoc_phan': self.course_one.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['lop_hien_tai'], self.course_one)
+        self.assertEqual(list(response.context['ds_nhom']), [group_one])
+        self.assertIsNone(response.context['nhom'])
+
+        response = self.client.get(
+            reverse('class_ops:danh_gia_tong_quan'),
+            {'ma_lop_hoc_phan': self.course_one.pk, 'ma_nhom': group_one.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['nhom'], group_one)
+
+    def test_student_only_sees_their_group_in_an_approved_course(self):
+        ThamGiaLop.objects.create(
+            maLopHocPhan=self.course_one,
+            maSinhVien=self.student_profile,
+            trangThai='da_duyet',
+        )
+        group_mine = NhomHocTap.objects.create(
+            maLopHocPhan=self.course_one,
+            tenNhom='Nhóm của tôi',
+        )
+        group_other = NhomHocTap.objects.create(
+            maLopHocPhan=self.course_one,
+            tenNhom='Nhóm sinh viên khác',
+        )
+        ThanhVienNhom.objects.create(
+            maNhom=group_mine,
+            maLopHocPhan=self.course_one,
+            maSinhVien=self.student_profile,
+        )
+        ThanhVienNhom.objects.create(
+            maNhom=group_mine,
+            maLopHocPhan=self.course_one,
+            maSinhVien=self.other_student_profile,
+        )
+        third_student = self.create_account(
+            'sinh_vien',
+            'third-student@example.edu',
+            'SV003',
+            'Sinh viên C',
+        )
+        ThanhVienNhom.objects.create(
+            maNhom=group_other,
+            maLopHocPhan=self.course_one,
+            maSinhVien=HoSoSinhVien.objects.get(maTaiKhoan=third_student),
+        )
+        ThamGiaLop.objects.create(
+            maLopHocPhan=self.course_two,
+            maSinhVien=self.student_profile,
+            trangThai='cho_duyet',
+        )
+        self.login_as(self.student)
+
+        response = self.client.get(reverse('class_ops:danh_gia_tong_quan'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.course_one.kyHieuLop)
+        self.assertNotContains(response, self.course_two.kyHieuLop)
+
+        response = self.client.get(
+            reverse('class_ops:danh_gia_tong_quan'),
+            {'ma_lop_hoc_phan': self.course_one.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['ds_nhom']), [group_mine])
+        self.assertEqual(response.context['nhom'], group_mine)
+        self.assertEqual(len(response.context['bang_danh_gia']), 1)
+        self.assertEqual(
+            response.context['bang_danh_gia'][0]['tai_khoan'],
+            self.student,
+        )
+        self.assertContains(response, group_mine.tenNhom)
+        self.assertNotContains(response, self.other_student.hoTen)
+        self.assertContains(response, 'Đang xem đánh giá cá nhân của bạn')
+        self.assertNotContains(response, '2. Chọn nhóm học tập')
+
+        response = self.client.get(
+            reverse('class_ops:danh_gia_nhom', kwargs={'ma_nhom': group_other.pk}),
+        )
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.get(
+            reverse('class_ops:danh_gia_nhom', kwargs={'ma_nhom': group_mine.pk}),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['nhom'], group_mine)
+
+        response = self.client.get(
+            reverse('class_ops:danh_gia_tong_quan'),
+            {'ma_lop_hoc_phan': 'not-a-number'},
+        )
+        self.assertEqual(response.status_code, 404)

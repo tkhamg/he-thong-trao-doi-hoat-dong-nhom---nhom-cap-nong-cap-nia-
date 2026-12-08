@@ -6,8 +6,7 @@ from django.db import models
 
 from .validators import validate_file_extension, validate_file_size
 
-# Model nhóm học tập do bạn đồng đội phụ trách -> đổi cho khớp tên app/model thật.
-STUDY_GROUP_MODEL = getattr(settings, "COLLAB_STUDY_GROUP_MODEL", "groups.StudyGroup")
+STUDY_GROUP_MODEL = getattr(settings, "COLLAB_STUDY_GROUP_MODEL", "core.NhomHocTap")
 
 
 class GroupMessage(models.Model):
