@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Chọn lớp học phần | EDUGroup{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Thông báo &amp; đơn xin vắng</h1>
+    <p class="text-muted mb-0">
+      {% if current_user.vaiTro == 'giang_vien' %}
+        Chọn lớp học phần để đăng thông báo và xem đơn xin vắng của sinh viên.
+      {% elif current_user.vaiTro == 'sinh_vien' %}
+        Chọn lớp học phần để xem thông báo từ giảng viên.
+      {% else %}
+        Chọn lớp học phần để xem thông báo và đơn xin vắng.
+      {% endif %}
+    </p>
+  </div>
+
+  {% if ds_lop %}
+    <div class="row g-3">
+      {% for lop in ds_lop %}
+        <div class="col-md-6 col-xl-4">
+          <article class="card h-100 border-0 shadow-sm rounded-4">
+            <div class="card-body d-flex flex-column p-4">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                <span class="badge text-bg-primary">{{ lop.kyHieuLop }}</span>
+                <span class="small text-muted">{{ lop.maHocKy.tenHocKy|default:"—" }}</span>
+              </div>
+              <h2 class="h5 fw-bold mb-2">{{ lop.tenLopHocPhan }}</h2>
+              <p class="text-muted small mb-4">
+                Giảng viên phụ trách: {{ lop.maGiangVien.maTaiKhoan.hoTen }}
+              </p>
+              <div class="d-flex flex-wrap gap-2 mb-4">
+                {% if current_user.vaiTro == 'giang_vien' %}
+                  <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">
+                    <i class="bi bi-hourglass-split me-1"></i>{{ lop.so_don_vang }} đơn chờ duyệt
+                  </span>
+                {% else %}
+                  {% if lop.so_thong_bao_chua_doc %}
+                    <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">
+                      <i class="bi bi-megaphone-fill me-1"></i>{{ lop.so_thong_bao_chua_doc }} thông báo chưa xem
+                    </span>
+                  {% endif %}
+                  {% if current_user.vaiTro != 'sinh_vien' and lop.so_don_vang_chua_xem %}
+                    <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">
+                      <i class="bi bi-calendar-x-fill me-1"></i>{{ lop.so_don_vang_chua_xem }} đơn xin vắng chưa xem
+                    </span>
+                  {% endif %}
+                  {% if current_user.vaiTro == 'sinh_vien' and not lop.so_thong_bao %}
+                    <span class="small text-muted">Chưa có thông báo từ giảng viên.</span>
+                  {% elif current_user.vaiTro != 'sinh_vien' and not lop.so_thong_bao and not lop.so_don_vang and not lop.so_don_vang_chua_xem %}
+                    <span class="small text-muted">Chưa có thông báo hoặc đơn xin vắng.</span>
+                  {% endif %}
+                {% endif %}
+              </div>
+              <a href="{% url 'class_ops:thong_bao_lop' lop.maLopHocPhan %}"
+                 class="btn btn-primary fw-semibold mt-auto">
+                <i class="bi bi-arrow-right-circle me-1"></i> Mở lớp học phần
+              </a>
+            </div>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body text-center py-5">
+        <i class="bi bi-journal-x fs-1 text-muted"></i>
+        <h2 class="h5 fw-bold mt-3">Chưa có lớp học phần</h2>
+        <p class="text-muted mb-0">
+          {% if current_user.vaiTro == 'giang_vien' %}
+            Bạn chưa được phân công phụ trách lớp học phần nào.
+          {% elif current_user.vaiTro == 'sinh_vien' %}
+            Bạn chưa được duyệt vào lớp học phần nào.
+          {% else %}
+            Hiện chưa có lớp học phần để xem.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

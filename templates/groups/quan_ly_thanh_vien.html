@@ -34,7 +34,7 @@
                 <div class="card-body p-4">
                     <h5 class="fw-bold text-dark mb-1">Thêm sinh viên vào nhóm</h5>
                     <p class="text-muted small mb-3">
-                        Chỉ hiển thị các sinh viên đã được duyệt vào lớp học phần (<code>da_duyet</code>) và chưa thuộc nhóm này.
+                        Chỉ hiển thị sinh viên đã được duyệt và chưa thuộc bất kỳ nhóm nào trong lớp học phần.
                     </p>
 
                     {% if nhom.luuTru %}
@@ -65,7 +65,7 @@
                         </form>
                     {% else %}
                         <div class="alert alert-light border text-muted small mb-0">
-                            Không còn sinh viên khả dụng nào trong lớp để thêm vào nhóm này.
+                            Không còn sinh viên nào chưa có nhóm trong lớp học phần để thêm.
                         </div>
                     {% endif %}
                 </div>

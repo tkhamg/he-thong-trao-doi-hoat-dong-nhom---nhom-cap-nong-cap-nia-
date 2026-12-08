@@ -16,42 +16,6 @@ from core.models import (
 from . import services
 
 
-def _lay_lop_mac_dinh_cho_user(user):
-    """Lấy lớp học phần phù hợp theo vai trò của người dùng (giảng viên hoặc sinh viên)."""
-    if not user:
-        return LopHocPhan.objects.first()
-
-    if user.vaiTro == 'giang_vien':
-        lop = LopHocPhan.objects.filter(maGiangVien_id=user.maTaiKhoan).first()
-        if lop:
-            return lop
-
-    elif user.vaiTro == 'sinh_vien':
-        lop_id = (
-            ThamGiaLop.objects.filter(
-                maSinhVien_id=user.maTaiKhoan,
-                trangThai='da_duyet'
-            )
-            .values_list('maLopHocPhan_id', flat=True)
-            .first()
-        )
-        if lop_id:
-            lop = LopHocPhan.objects.filter(maLopHocPhan=lop_id).first()
-            if lop:
-                return lop
-
-        # Fallback nếu sinh viên chưa có bản ghi 'da_duyet' nhưng có tham gia lớp
-        lop_id_bat_ky = (
-            ThamGiaLop.objects.filter(maSinhVien_id=user.maTaiKhoan)
-            .values_list('maLopHocPhan_id', flat=True)
-            .first()
-        )
-        if lop_id_bat_ky:
-            return LopHocPhan.objects.filter(maLopHocPhan=lop_id_bat_ky).first()
-
-    return LopHocPhan.objects.first()
-
-
 def dev_switch_role_view(request, role):
     """Hàm hỗ trợ test cục bộ (DEBUG=True)"""
     if not settings.DEBUG:
@@ -75,11 +39,7 @@ def dev_switch_role_view(request, role):
 
     if role == 'quan_tri_vien':
         return redirect('class_ops:quan_ly_tai_khoan')
-
-    lop = _lay_lop_mac_dinh_cho_user(tk)
-    if lop:
-        return redirect('class_ops:thong_bao_lop', ma_lop_hoc_phan=lop.maLopHocPhan)
-    return redirect('/')
+    return redirect('class_ops:thong_bao_tong_quan')
 
 
 # --- VIEW QUẢN TRỊ TÀI KHOẢN (MOD-08-01 -> MOD-08-06) ---
@@ -174,25 +134,29 @@ class ThongBaoLopView(ActiveSessionMixin, View):
         return la_gv_phu_trach
 
     def _get_ds_lop_cua_toi(self, user):
-        if user.vaiTro == 'giang_vien':
-            return LopHocPhan.objects.filter(maGiangVien_id=user.maTaiKhoan)
-        lop_ids = ThamGiaLop.objects.filter(
-            maSinhVien_id=user.maTaiKhoan, trangThai='da_duyet'
-        ).values_list('maLopHocPhan_id', flat=True)
-        return LopHocPhan.objects.filter(maLopHocPhan__in=lop_ids)
+        return services.lay_ds_lop_cho_thong_bao(user)
 
     def get(self, request, ma_lop_hoc_phan):
         lop = get_object_or_404(LopHocPhan, maLopHocPhan=ma_lop_hoc_phan)
         co_quyen_dang = self._kiem_tra_quyen_lop(request.current_user, lop)
         ds_thong_bao = services.lay_danh_sach_thong_bao(lop)
         ds_yeu_cau_vang = services.lay_danh_sach_yeu_cau_vang(request.current_user, lop)
+        so_don_vang_cho_duyet = ds_yeu_cau_vang.filter(trangThai='cho_duyet').count()
+        so_muc_vua_xem = services.danh_dau_lop_da_xem(
+            request.current_user,
+            ds_thong_bao,
+            ds_yeu_cau_vang,
+        )
 
         return render(request, 'class_ops/thong_bao_lop.html', {
             'current_user': request.current_user,
             'lop': lop,
+            'ngay_hom_nay': timezone.localdate(),
             'co_quyen_dang': co_quyen_dang,
             'ds_thong_bao': ds_thong_bao,
             'ds_yeu_cau_vang': ds_yeu_cau_vang,
+            'so_don_vang_cho_duyet': so_don_vang_cho_duyet,
+            **so_muc_vua_xem,
             'ds_lop_cua_toi': self._get_ds_lop_cua_toi(request.current_user),
         })
 
@@ -332,13 +296,11 @@ class DanhGiaDongGopView(ActiveSessionMixin, View):
 
 
 class ThongBaoTuDongRedirectView(RoleRequiredMixin, View):
-    allowed_roles = ["giang_vien", "sinh_vien"]
+    allowed_roles = ["giang_vien", "sinh_vien", "quan_tri_vien"]
 
     def get(self, request):
         user = request.current_user
-        lop = _lay_lop_mac_dinh_cho_user(user)
-        if not lop:
-            messages.warning(request, "Hệ thống chưa có lớp học phần nào để hiển thị thông báo.")
-            return redirect("/")
-
-        return redirect("class_ops:thong_bao_lop", ma_lop_hoc_phan=lop.maLopHocPhan)
+        return render(request, 'class_ops/chon_lop_hoc_phan.html', {
+            'current_user': user,
+            'ds_lop': services.lay_ds_lop_cho_thong_bao(user),
+        })
