@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}Hồ sơ Giảng viên - EDUGroup UED{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-xl-8 col-lg-10">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold text-primary">Hồ sơ công tác giảng viên</h5>
+                <span class="badge bg-success">Giảng viên</span>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="text-muted fw-semibold small">Mã giảng viên</div>
+                        <div class="fw-bold">{{ hoso.maGiangVien }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted fw-semibold small">Khoa hiện tại</div>
+                        <div>{{ hoso.maKhoa.tenKhoa|default:"Chưa cập nhật" }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted fw-semibold small">Bộ môn hiện tại</div>
+                        <div>{{ hoso.maBoMon.tenBoMon|default:"Chưa phân bộ môn" }}</div>
+                    </div>
+                </div>
+
+                <hr>
+                <h6 class="fw-bold mb-3">Chỉnh sửa thông tin</h6>
+                <form method="post" action="{% url 'accounts:profile_gv' %}">
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="lecturer-name" class="form-label fw-semibold">Họ và tên</label>
+                            <input id="lecturer-name" type="text" name="ho_ten" class="form-control"
+                                   maxlength="150" autocomplete="name" value="{{ form_data.ho_ten }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lecturer-email" class="form-label fw-semibold">Email công tác</label>
+                            <input id="lecturer-email" type="email" name="email" class="form-control"
+                                   maxlength="254" autocomplete="email" value="{{ form_data.email }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lecturer-faculty" class="form-label fw-semibold">Khoa công tác</label>
+                            <select id="lecturer-faculty" name="ma_khoa" class="form-select" required>
+                                <option value="">-- Chọn Khoa --</option>
+                                {% for khoa in ds_khoa %}
+                                    <option value="{{ khoa.maKhoa }}" {% if form_data.ma_khoa == khoa.maKhoa %}selected{% endif %}>
+                                        {{ khoa.tenKhoa }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lecturer-department" class="form-label fw-semibold">Bộ môn</label>
+                            <select id="lecturer-department" name="ma_bomon" class="form-select"
+                                    {% if not form_data.ma_khoa %}disabled{% endif %}>
+                                <option value="">-- Chưa phân bộ môn --</option>
+                                {% for bomon in ds_bomon %}
+                                    <option value="{{ bomon.maBoMon }}" data-khoa="{{ bomon.maKhoa_id }}"
+                                            {% if form_data.ma_bomon == bomon.maBoMon %}selected{% endif %}>
+                                        {{ bomon.tenBoMon }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <p class="form-text mt-3 mb-4">Chọn theo thứ tự</p>
+                    <button type="submit" class="btn btn-primary fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i>Lưu thay đổi
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const faculty = document.getElementById('lecturer-faculty');
+    const department = document.getElementById('lecturer-department');
+    if (!faculty || !department) return;
+
+    const departments = Array.from(department.options).slice(1);
+    function updateDepartments() {
+        departments.forEach((option) => {
+            const matches = Boolean(faculty.value) && option.dataset.khoa === faculty.value;
+            option.hidden = !matches;
+            option.disabled = !matches;
+        });
+        if (department.selectedOptions[0]?.disabled) department.value = '';
+        department.disabled = !faculty.value;
+    }
+
+    faculty.addEventListener('change', () => {
+        department.value = '';
+        updateDepartments();
+    });
+    updateDepartments();
+})();
+</script>
+{% endblock %}

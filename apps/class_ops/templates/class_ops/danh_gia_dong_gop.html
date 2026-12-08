@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block title %}Đánh giá đóng góp nhóm — EDUGroup{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h4 class="fw-bold text-dark mb-1">Đánh giá mức độ đóng góp nhóm học tập</h4>
+    <p class="text-muted small mb-0">
+      Thống kê tiến độ nhiệm vụ Kanban, bài làm / minh chứng đã nộp và kết quả đánh giá thành viên
+    </p>
+  </div>
+
+  {% if ds_nhom %}
+  <div class="d-flex align-items-center gap-2">
+    <span class="small text-muted text-nowrap">Chọn nhóm:</span>
+    <select class="form-select form-select-sm" style="min-width: 260px;" onchange="if(this.value) window.location.href=this.value;">
+      {% for item in ds_nhom %}
+        <option value="{% url 'class_ops:danh_gia_nhom' item.maNhom %}" {% if nhom and item.maNhom == nhom.maNhom %}selected{% endif %}>
+          [{{ item.maLopHocPhan.kyHieuLop }}] {{ item.tenNhom }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+</div>
+
+{% if nhom %}
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+  <div class="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <span class="badge bg-primary-subtle text-primary-emphasis mb-2">{{ nhom.maLopHocPhan.kyHieuLop }} — {{ nhom.maLopHocPhan.tenLopHocPhan }}</span>
+      <h5 class="fw-bold text-dark mb-1">{{ nhom.tenNhom }}</h5>
+      <p class="text-muted small mb-0">
+        Giảng viên chấm điểm: <strong>{{ nhom.maLopHocPhan.maGiangVien.maTaiKhoan.hoTen }}</strong> · Thành viên: <strong>{{ bang_danh_gia|length }}</strong> sinh viên
+      </p>
+    </div>
+    <div class="text-end">
+      <span class="badge rounded-pill {% if not nhom.luuTru %}bg-success-subtle text-success-emphasis{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %} px-3 py-2">
+        {% if not nhom.luuTru %}Đang hoạt động{% else %}Đã lưu trữ{% endif %}
+      </span>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light small text-uppercase text-secondary">
+        <tr>
+          <th class="ps-4 py-3">MSSV</th>
+          <th class="py-3">Họ và tên</th>
+          <th class="py-3 text-center">Nhiệm vụ Kanban</th>
+          <th class="py-3" style="min-width: 170px;">Tiến độ trung bình</th>
+          <th class="py-3 text-center">Điểm đóng góp</th>
+          <th class="py-3">Nhận xét của giảng viên</th>
+          {% if co_quyen_cham %}
+          <th class="pe-4 py-3 text-end">Thao tác</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in bang_danh_gia %}
+        <tr>
+          <td class="ps-4 fw-semibold text-dark">{{ row.sinh_vien.maSinhVien }}</td>
+          <td>
+            <div class="fw-medium text-dark">{{ row.tai_khoan.hoTen }}</div>
+            <div class="text-muted small">{{ row.tai_khoan.email }}</div>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-light text-dark border px-2.5 py-1">
+              Hoàn thành <strong>{{ row.hoan_thanh }}/{{ row.tong_nv }}</strong> việc
+            </span>
+          </td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <div class="progress flex-grow-1" style="height: 8px;">
+                <div class="progress-bar {% if row.tien_do_tb == 100 %}bg-success{% elif row.tien_do_tb >= 50 %}bg-primary{% else %}bg-warning{% endif %}"
+                     role="progressbar" style="width: {{ row.tien_do_tb }}%;"></div>
+              </div>
+              <span class="small fw-semibold text-secondary">{{ row.tien_do_tb }}%</span>
+            </div>
+          </td>
+          <td class="text-center">
+            {% if row.danh_gia %}
+              <span class="badge rounded-pill bg-success-subtle text-success-emphasis fs-6 px-3 py-1">
+                {{ row.danh_gia.diem }}/10
+              </span>
+            {% else %}
+              <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis px-3 py-1">Chưa chấm</span>
+            {% endif %}
+          </td>
+          <td class="small text-secondary" style="max-width: 260px;">
+            {% if row.danh_gia and row.danh_gia.nhanXet %}
+              {{ row.danh_gia.nhanXet }}
+              <div class="text-muted" style="font-size: 0.72rem;">Cập nhật: {{ row.danh_gia.ngayDanhGia|date:"d/m/Y H:i" }}</div>
+            {% else %}
+              <span class="text-muted fst-italic">Chưa có nhận xét</span>
+            {% endif %}
+          </td>
+
+          {% if co_quyen_cham %}
+          <td class="pe-4 text-end">
+            <button type="button" class="btn btn-sm btn-primary fw-medium px-3"
+                    data-bs-toggle="modal" data-bs-target="#modalChamDiem{{ row.tai_khoan.maTaiKhoan }}">
+              <i class="bi bi-pencil-square me-1"></i>{% if row.danh_gia %}Sửa điểm{% else %}Chấm điểm{% endif %}
+            </button>
+
+            <div class="modal fade text-start" id="modalChamDiem{{ row.tai_khoan.maTaiKhoan }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content border-0 shadow rounded-4">
+                  <form method="POST" action="{% url 'class_ops:danh_gia_nhom' nhom.maNhom %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="ma_sinh_vien" value="{{ row.tai_khoan.maTaiKhoan }}">
+                    <div class="modal-header border-bottom">
+                      <h6 class="modal-title fw-bold">
+                        Đánh giá đóng góp: {{ row.tai_khoan.hoTen }} ({{ row.sinh_vien.maSinhVien }})
+                      </h6>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                      <div class="alert alert-light border small mb-3">
+                        Số liệu Kanban hiện tại: Hoàn thành <strong>{{ row.hoan_thanh }}/{{ row.tong_nv }}</strong> nhiệm vụ (tiến độ TB <strong>{{ row.tien_do_tb }}%</strong>).
+                      </div>
+
+                      <div class="mb-3">
+                        <label class="form-label small fw-semibold d-block">
+                          Bài làm / sản phẩm đã nộp ({{ row.bai_nop_cua_sv|length }})
+                        </label>
+                        {% if row.bai_nop_cua_sv %}
+                          <div class="list-group border rounded-3">
+                            {% for bai in row.bai_nop_cua_sv %}
+                              <div class="list-group-item px-3 py-2 small">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                  <div>
+                                    <span class="fw-semibold text-dark">{{ bai.tieu_de_nop }}</span>
+                                    {% if bai.tieu_de_nhiem_vu %}
+                                      <span class="text-muted">· Nhiệm vụ: <strong>{{ bai.tieu_de_nhiem_vu }}</strong></span>
+                                    {% endif %}
+                                  </div>
+                                  <a href="{{ bai.url_xem }}" target="_blank" rel="noopener noreferrer"
+                                     class="btn btn-sm btn-outline-primary py-0 px-2">
+                                    Xem trực tiếp
+                                  </a>
+                                </div>
+                                {% if bai.ghi_chu %}
+                                  <div class="text-muted mt-1">{{ bai.ghi_chu }}</div>
+                                {% endif %}
+                                <div class="text-muted mt-1" style="font-size: 0.75rem;">
+                                  {% if bai.nguoi_thuc_hien %}Nộp bởi: {{ bai.nguoi_thuc_hien }} · {% endif %}
+                                  {{ bai.thoi_diem|date:"d/m/Y H:i" }}
+                                </div>
+                              </div>
+                            {% endfor %}
+                          </div>
+                        {% else %}
+                          <div class="border rounded-3 p-3 text-muted small fst-italic bg-light">
+                            Sinh viên chưa có bài nộp / liên kết minh chứng nào trên các nhiệm vụ được giao.
+                          </div>
+                        {% endif %}
+                      </div>
+
+                      <div class="mb-3">
+                        <label class="form-label small fw-semibold d-block">
+                          Nhiệm vụ Kanban được giao ({{ row.nhiem_vu_chi_tiet|length }})
+                        </label>
+                        {% if row.nhiem_vu_chi_tiet %}
+                          <div class="list-group border rounded-3">
+                            {% for nv in row.nhiem_vu_chi_tiet %}
+                              <div class="list-group-item px-3 py-2 small">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                  <div>
+                                    <span class="fw-semibold text-dark">{{ nv.tieu_de }}</span>
+                                    {% if nv.ten_cot %}
+                                      <span class="badge bg-light text-secondary border ms-1">{{ nv.ten_cot }}</span>
+                                    {% endif %}
+                                  </div>
+                                  <span class="badge {% if nv.da_hoan_thanh %}bg-success-subtle text-success-emphasis{% else %}bg-warning-subtle text-warning-emphasis{% endif %}">
+                                    Tiến độ {{ nv.tien_do }}%
+                                  </span>
+                                </div>
+                                {% if nv.mo_ta %}
+                                  <div class="text-muted mt-1" style="white-space: pre-line;">{{ nv.mo_ta }}</div>
+                                {% endif %}
+                                {% if nv.bai_nop_list %}
+                                  <div class="mt-2 d-flex flex-wrap gap-2">
+                                    {% for bai in nv.bai_nop_list %}
+                                      <a href="{{ bai.url_xem }}" target="_blank" rel="noopener noreferrer"
+                                         class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
+                                        Xem: {{ bai.tieu_de_nop }}
+                                      </a>
+                                    {% endfor %}
+                                  </div>
+                                {% endif %}
+                                <div class="text-muted mt-1" style="font-size: 0.75rem;">
+                                  Tạo: {{ nv.ngay_tao|date:"d/m/Y H:i" }}
+                                  {% if nv.han_hoan_thanh %} · Hạn: {{ nv.han_hoan_thanh|date:"d/m/Y H:i" }}{% endif %}
+                                </div>
+                              </div>
+                            {% endfor %}
+                          </div>
+                        {% else %}
+                          <div class="border rounded-3 p-3 text-muted small fst-italic bg-light">
+                            Sinh viên chưa được phân công nhiệm vụ Kanban nào trong nhóm.
+                          </div>
+                        {% endif %}
+                      </div>
+
+                      <div class="mb-3">
+                        <label class="form-label small fw-semibold">Điểm đóng góp (thang 0 – 10) <span class="text-danger">*</span></label>
+                        <input type="number" name="diem" step="0.25" min="0" max="10" required
+                               value="{% if row.danh_gia %}{{ row.danh_gia.diem }}{% endif %}"
+                               placeholder="VD: 8.5" class="form-control">
+                      </div>
+                      <div>
+                        <label class="form-label small fw-semibold">Nhận xét chi tiết</label>
+                        <textarea name="nhan_xet" rows="3"
+                                  placeholder="Nhận xét về tinh thần phối hợp và mức độ hoàn thành công việc..."
+                                  class="form-control">{% if row.danh_gia %}{{ row.danh_gia.nhanXet }}{% endif %}</textarea>
+                      </div>
+                    </div>
+                    <div class="modal-footer border-top">
+                      <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                      <button type="submit" class="btn btn-primary fw-semibold">Lưu đánh giá</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="7" class="py-5 text-center text-muted small">
+            Nhóm học tập này chưa có thành viên nào.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+  <i class="bi bi-people fs-1 d-block mb-2"></i>
+  Bạn chưa tham gia hoặc phụ trách nhóm học tập nào.
+</div>
+{% endif %}
+{% endblock %}

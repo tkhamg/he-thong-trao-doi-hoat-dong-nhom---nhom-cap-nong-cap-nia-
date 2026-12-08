@@ -1,0 +1,390 @@
+{% extends "base.html" %}
+{% block title %}Quản lý tài khoản — EDUGroup{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h4 class="fw-bold text-dark mb-1">Quản trị tài khoản & Nhật ký hệ thống</h4>
+    <p class="text-muted small mb-0">Tra cứu, cấp mới, cập nhật thông tin, đặt lại mật khẩu, khóa tài khoản và theo dõi nhật ký</p>
+  </div>
+
+  <button type="button" class="btn btn-primary fw-semibold px-3 rounded-3 shadow-sm"
+          data-bs-toggle="modal" data-bs-target="#modalTaoTaiKhoan">
+    <i class="bi bi-person-plus-fill me-1"></i> Tạo tài khoản mới
+  </button>
+</div>
+
+<!-- Thanh chuyển Tab: Danh sách tài khoản & Nhật ký hoạt động (MOD-08-06) -->
+<ul class="nav nav-pills mb-4 gap-2" id="adminAccountTab" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if active_tab != 'nhat_ky' %}active{% endif %} fw-semibold rounded-3" id="tab-ds-tk-btn" data-bs-toggle="pill" data-bs-target="#tab-ds-tk" type="button" role="tab">
+      <i class="bi bi-people-fill me-1"></i> Danh sách tài khoản ({{ total_count }})
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if active_tab == 'nhat_ky' %}active{% endif %} fw-semibold rounded-3" id="tab-nhat-ky-btn" data-bs-toggle="pill" data-bs-target="#tab-nhat-ky" type="button" role="tab">
+      <i class="bi bi-shield-lock-fill me-1"></i> Nhật ký hoạt động ({{ ds_nhat_ky|length }})
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content" id="adminAccountTabContent">
+  <!-- ==================== TAB 1: DANH SÁCH & QUẢN LÝ TÀI KHOẢN (MOD-08-01 -> 05) ==================== -->
+  <div class="tab-pane fade {% if active_tab != 'nhat_ky' %}show active{% endif %}" id="tab-ds-tk" role="tabpanel">
+    <!-- Bộ lọc tìm kiếm -->
+    <form method="GET" class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-body p-3">
+        <div class="row g-3 align-items-end">
+          <div class="col-12 col-md-5">
+            <label class="form-label small fw-semibold text-secondary mb-1">Tìm kiếm</label>
+            <input type="text" name="q" value="{{ tu_khoa }}"
+                   placeholder="Nhập mã SV/GV, họ tên hoặc email..."
+                   class="form-control">
+          </div>
+
+          <div class="col-12 col-sm-6 col-md-3">
+            <label class="form-label small fw-semibold text-secondary mb-1">Vai trò</label>
+            <select name="vai_tro" class="form-select">
+              <option value="">Tất cả vai trò</option>
+              <option value="sinh_vien" {% if vai_tro == 'sinh_vien' %}selected{% endif %}>Sinh viên</option>
+              <option value="giang_vien" {% if vai_tro == 'giang_vien' %}selected{% endif %}>Giảng viên</option>
+              <option value="quan_tri_vien" {% if vai_tro == 'quan_tri_vien' %}selected{% endif %}>Quản trị viên</option>
+            </select>
+          </div>
+
+          <div class="col-12 col-sm-6 col-md-2">
+            <label class="form-label small fw-semibold text-secondary mb-1">Trạng thái</label>
+            <select name="trang_thai" class="form-select">
+              <option value="">Tất cả</option>
+              <option value="hoat_dong" {% if trang_thai == 'hoat_dong' %}selected{% endif %}>Hoạt động</option>
+              <option value="bi_khoa" {% if trang_thai == 'bi_khoa' %}selected{% endif %}>Bị khóa</option>
+            </select>
+          </div>
+
+          <div class="col-12 col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100 fw-semibold">
+              <i class="bi bi-funnel me-1"></i> Lọc
+            </button>
+            {% if tu_khoa or vai_tro or trang_thai %}
+              <a href="{% url 'class_ops:quan_ly_tai_khoan' %}" class="btn btn-outline-secondary">Xóa</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <!-- Bảng danh sách tài khoản -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light small text-uppercase text-secondary">
+            <tr>
+              <th class="ps-4 py-3">Mã định danh</th>
+              <th class="py-3">Họ và tên</th>
+              <th class="py-3">Email</th>
+              <th class="py-3">Vai trò</th>
+              <th class="py-3">Khoa / Đơn vị</th>
+              <th class="py-3">Trạng thái</th>
+              <th class="pe-4 py-3 text-end">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tk in page_obj %}
+            <tr>
+              <td class="ps-4 fw-semibold text-dark">{{ tk.ma_dinh_danh }}</td>
+              <td class="fw-medium text-dark">{{ tk.hoTen }}</td>
+              <td class="text-secondary small">{{ tk.email }}</td>
+              <td>
+                {% if tk.vaiTro == 'sinh_vien' %}
+                  <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis px-3 py-1.5">Sinh viên</span>
+                {% elif tk.vaiTro == 'giang_vien' %}
+                  <span class="badge rounded-pill bg-info-subtle text-info-emphasis px-3 py-1.5">Giảng viên</span>
+                {% else %}
+                  <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-1.5">Quản trị viên</span>
+                {% endif %}
+              </td>
+              <td class="text-secondary small">{{ tk.ten_khoa }}</td>
+              <td>
+                {% if tk.biKhoa %}
+                  <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis px-3 py-1.5">Bị khóa</span>
+                {% else %}
+                  <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-3 py-1.5">Hoạt động</span>
+                {% endif %}
+              </td>
+              <td class="pe-4 text-end text-nowrap">
+                <!-- Nút Sửa / Đặt lại mật khẩu (MOD-08-05) -->
+                <button type="button" class="btn btn-sm btn-outline-primary fw-medium me-1"
+                        data-bs-toggle="modal" data-bs-target="#modalSuaTK{{ tk.maTaiKhoan }}" title="Cập nhật & Đặt lại mật khẩu">
+                  <i class="bi bi-pencil-square"></i> Sửa
+                </button>
+
+                <!-- Nút Khóa / Mở khóa (MOD-08-02) -->
+                {% if tk.vaiTro != 'quan_tri_vien' %}
+                  <form method="POST" action="{% url 'class_ops:toggle_lock' tk.maTaiKhoan %}" class="d-inline"
+                        onsubmit="return confirm('Xác nhận thay đổi trạng thái khóa cho tài khoản {{ tk.hoTen }}?');">
+                    {% csrf_token %}
+                    {% if tk.biKhoa %}
+                      <button type="submit" class="btn btn-sm btn-outline-success fw-medium px-2.5">Mở khóa</button>
+                    {% else %}
+                      <button type="submit" class="btn btn-sm btn-outline-danger fw-medium px-2.5">Khóa</button>
+                    {% endif %}
+                  </form>
+                {% else %}
+                  <span class="text-muted small fst-italic ms-1">Hệ thống</span>
+                {% endif %}
+
+                <!-- Modal Cập nhật tài khoản & Đặt lại mật khẩu -->
+                <div class="modal fade text-start" id="modalSuaTK{{ tk.maTaiKhoan }}" tabindex="-1" aria-hidden="true">
+                  <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-0 shadow rounded-4">
+                      <form method="POST" action="{% url 'class_ops:cap_nhat_tai_khoan' tk.maTaiKhoan %}">
+                        {% csrf_token %}
+                        <div class="modal-header border-bottom">
+                          <h6 class="modal-title fw-bold">Cập nhật tài khoản: {{ tk.hoTen }}</h6>
+                          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                          <div class="mb-3">
+                            <label class="form-label small fw-semibold">Họ và tên <span class="text-danger">*</span></label>
+                            <input type="text" name="ho_ten" value="{{ tk.hoTen }}" required class="form-control">
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label small fw-semibold">Email <span class="text-danger">*</span></label>
+                            <input type="email" name="email" value="{{ tk.email }}" required class="form-control">
+                          </div>
+
+                          {% if tk.vaiTro == 'sinh_vien' %}
+                          <div class="row g-2 mb-3">
+                            <div class="col-6">
+                              <label class="form-label small fw-semibold">Mã sinh viên</label>
+                              <input type="text" name="ma_dinh_danh" value="{{ tk.ma_dinh_danh }}" class="form-control">
+                            </div>
+                            <div class="col-6">
+                              <label class="form-label small fw-semibold">Lớp sinh hoạt</label>
+                              <select name="ma_lop_sv" class="form-select">
+                                <option value="">-- Chưa chọn --</option>
+                                {% for lop in ds_lop_sv %}
+                                  <option value="{{ lop.maLopSinhVien }}" {% if tk.ma_lop_sv_id == lop.maLopSinhVien %}selected{% endif %}>
+                                    {{ lop.tenLop }}
+                                  </option>
+                                {% endfor %}
+                              </select>
+                            </div>
+                          </div>
+                          {% elif tk.vaiTro == 'giang_vien' %}
+                          <div class="row g-2 mb-3">
+                            <div class="col-6">
+                              <label class="form-label small fw-semibold">Mã giảng viên</label>
+                              <input type="text" name="ma_dinh_danh" value="{{ tk.ma_dinh_danh }}" class="form-control">
+                            </div>
+                            <div class="col-6">
+                              <label class="form-label small fw-semibold">Khoa công tác</label>
+                              <select name="ma_khoa" class="form-select">
+                                <option value="">-- Chưa chọn --</option>
+                                {% for k in ds_khoa %}
+                                  <option value="{{ k.maKhoa }}" {% if tk.ma_khoa_id == k.maKhoa %}selected{% endif %}>
+                                    {{ k.tenKhoa }}
+                                  </option>
+                                {% endfor %}
+                              </select>
+                            </div>
+                          </div>
+                          {% endif %}
+
+                          <div class="border-top pt-3">
+                            <label class="form-label small fw-semibold text-primary">Đặt lại mật khẩu mới (bỏ trống nếu giữ nguyên)</label>
+                            <input type="password" name="mat_khau_moi" minlength="6"
+                                   placeholder="Nhập mật khẩu mới tối thiểu 6 ký tự..." class="form-control">
+                          </div>
+                        </div>
+                        <div class="modal-footer border-top">
+                          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                          <button type="submit" class="btn btn-primary fw-semibold">Lưu thay đổi</button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7" class="py-5 text-center text-muted small">
+                Không tìm thấy tài khoản nào phù hợp với điều kiện lọc.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Phân trang -->
+      {% if page_obj.has_other_pages %}
+      <div class="card-footer bg-white border-top py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2 small text-muted">
+        <div>
+          Hiển thị <strong>{{ page_obj.start_index }}–{{ page_obj.end_index }}</strong> trên tổng số <strong>{{ total_count }}</strong> tài khoản
+        </div>
+        <div class="btn-group btn-group-sm">
+          {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}&q={{ tu_khoa }}&vai_tro={{ vai_tro }}&trang_thai={{ trang_thai }}"
+               class="btn btn-outline-secondary">Trước</a>
+          {% endif %}
+          <span class="btn btn-primary disabled">Trang {{ page_obj.number }}/{{ page_obj.paginator.num_pages }}</span>
+          {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}&q={{ tu_khoa }}&vai_tro={{ vai_tro }}&trang_thai={{ trang_thai }}"
+               class="btn btn-outline-secondary">Sau</a>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ==================== TAB 2: NHẬT KÝ HOẠT ĐỘNG TÀI KHOẢN (MOD-08-06) ==================== -->
+  <div class="tab-pane fade {% if active_tab == 'nhat_ky' %}show active{% endif %}" id="tab-nhat-ky" role="tabpanel">
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+      <div class="card-header bg-white border-bottom py-3 px-4">
+        <h6 class="fw-bold text-dark mb-0">
+          <i class="bi bi-clock-history text-primary me-2"></i>Lịch sử tác động quản trị tài khoản (30 bản ghi gần nhất)
+        </h6>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light small text-uppercase text-secondary">
+            <tr>
+              <th class="ps-4 py-3">Thời điểm</th>
+              <th class="py-3">Người thực hiện</th>
+              <th class="py-3">Hành động</th>
+              <th class="py-3">Tài khoản tác động</th>
+              <th class="py-3">IP</th>
+              <th class="pe-4 py-3 text-end">Kết quả</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for nk in ds_nhat_ky %}
+            <tr>
+              <td class="ps-4 small text-nowrap">{{ nk.thoiDiem|date:"d/m/Y H:i:s" }}</td>
+              <td class="small fw-medium text-dark">
+                {% if nk.nguoiThucHien %}{{ nk.nguoiThucHien.hoTen }}{% else %}Hệ thống{% endif %}
+              </td>
+              <td class="small text-secondary">{{ nk.hanhDong }}</td>
+              <td class="small text-dark">
+                {% if nk.maTaiKhoan %}{{ nk.maTaiKhoan.email }}{% else %}—{% endif %}
+              </td>
+              <td class="small text-muted">{{ nk.diaChiMang|default:"—" }}</td>
+              <td class="pe-4 text-end">
+                {% if nk.thanhCong %}
+                  <span class="badge bg-success-subtle text-success-emphasis">Thành công</span>
+                {% else %}
+                  <span class="badge bg-danger-subtle text-danger-emphasis">Thất bại</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="py-5 text-center text-muted small">
+                Chưa có bản ghi nhật ký hoạt động tài khoản nào.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Tạo tài khoản mới (MOD-08-04) -->
+<div class="modal fade" id="modalTaoTaiKhoan" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow rounded-4">
+      <form method="POST" action="{% url 'class_ops:tao_tai_khoan' %}">
+        {% csrf_token %}
+        <div class="modal-header border-bottom">
+          <h6 class="modal-title fw-bold">Cấp tài khoản người dùng mới</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Vai trò tài khoản <span class="text-danger">*</span></label>
+            <select name="vai_tro" id="selectVaiTroTao" class="form-select" onchange="toggleRoleFields()">
+              <option value="sinh_vien">Sinh viên</option>
+              <option value="giang_vien">Giảng viên</option>
+              <option value="quan_tri_vien">Quản trị viên</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Họ và tên <span class="text-danger">*</span></label>
+            <input type="text" name="ho_ten" required placeholder="VD: Nguyễn Văn An" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Email trường (@ued.udn.vn) <span class="text-danger">*</span></label>
+            <input type="email" name="email" required placeholder="VD: an.nv@ued.udn.vn" class="form-control">
+          </div>
+          <div class="mb-3" id="groupMaDinhDanh">
+            <label class="form-label small fw-semibold" id="labelMaDinhDanh">Mã sinh viên <span class="text-danger">*</span></label>
+            <input type="text" name="ma_dinh_danh" id="inputMaDinhDanh" placeholder="VD: 23S1020099" class="form-control">
+          </div>
+          <div class="mb-3" id="groupLopSV">
+            <label class="form-label small fw-semibold">Lớp sinh hoạt</label>
+            <select name="ma_lop_sv" class="form-select">
+              <option value="">-- Chọn lớp sinh hoạt --</option>
+              {% for lop in ds_lop_sv %}
+                <option value="{{ lop.maLopSinhVien }}">{{ lop.tenLop }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3 d-none" id="groupKhoaGV">
+            <label class="form-label small fw-semibold">Khoa công tác</label>
+            <select name="ma_khoa" class="form-select">
+              <option value="">-- Chọn khoa --</option>
+              {% for k in ds_khoa %}
+                <option value="{{ k.maKhoa }}">{{ k.tenKhoa }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="form-label small fw-semibold">Mật khẩu khởi tạo <span class="text-danger">*</span></label>
+            <input type="password" name="mat_khau" required minlength="6" placeholder="Tối thiểu 6 ký tự" class="form-control">
+          </div>
+        </div>
+        <div class="modal-footer border-top">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary fw-semibold">Tạo tài khoản</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function toggleRoleFields() {
+    const role = document.getElementById('selectVaiTroTao').value;
+    const groupMa = document.getElementById('groupMaDinhDanh');
+    const labelMa = document.getElementById('labelMaDinhDanh');
+    const inputMa = document.getElementById('inputMaDinhDanh');
+    const groupLop = document.getElementById('groupLopSV');
+    const groupKhoa = document.getElementById('groupKhoaGV');
+
+    if (role === 'sinh_vien') {
+      groupMa.classList.remove('d-none');
+      labelMa.innerHTML = 'Mã sinh viên <span class="text-danger">*</span>';
+      inputMa.placeholder = 'VD: 23S1020099';
+      groupLop.classList.remove('d-none');
+      groupKhoa.classList.add('d-none');
+    } else if (role === 'giang_vien') {
+      groupMa.classList.remove('d-none');
+      labelMa.innerHTML = 'Mã giảng viên <span class="text-danger">*</span>';
+      inputMa.placeholder = 'VD: GV099';
+      groupLop.classList.add('d-none');
+      groupKhoa.classList.remove('d-none');
+    } else {
+      groupMa.classList.add('d-none');
+      groupLop.classList.add('d-none');
+      groupKhoa.classList.add('d-none');
+    }
+  }
+</script>
+{% endblock %}

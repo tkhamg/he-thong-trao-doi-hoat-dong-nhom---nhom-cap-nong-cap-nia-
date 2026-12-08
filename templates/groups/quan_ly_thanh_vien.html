@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Quản lý thành viên - {{ nhom.tenNhom }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <a href="{% url 'groups:danh_sach_nhom' ma_lop=nhom.maLopHocPhan_id %}" class="text-decoration-none small text-muted d-inline-block mb-1">
+        <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách nhóm
+      </a>
+      <h3 class="fw-bold text-dark mb-1">Quản lý thành viên: {{ nhom.tenNhom }}</h3>
+      <span class="badge bg-primary-subtle text-primary">{{ nhom.maLopHocPhan.kyHieuLop }} - {{ nhom.maLopHocPhan.tenLopHocPhan }}</span>
+    </div>
+    {% if nhom.luuTru %}
+      <span class="badge bg-secondary px-3 py-2"><i class="bi bi-lock-fill me-1"></i> Nhóm đã lưu trữ (Chỉ đọc)</span>
+    {% endif %}
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+          <h5 class="fw-bold text-dark mb-1">
+            <i class="bi bi-people text-primary me-2"></i>Giới hạn thành viên
+          </h5>
+          <p class="text-muted small mb-0">
+            Hiện có {{ member_count }} / {{ nhom.soThanhVienToiDa }} thành viên. Giới hạn từ 2 đến 10; không thể giảm xuống dưới số thành viên hiện tại.
+          </p>
+        </div>
+        {% if not nhom.luuTru %}
+          <form method="post" class="d-flex flex-wrap align-items-end gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_capacity">
+            <div>
+              <label for="group-capacity" class="form-label fw-semibold small mb-1">Số lượng tối đa</label>
+              <select id="group-capacity" name="so_thanh_vien_toi_da" class="form-select" required>
+                {% for size, label in capacity_choices %}
+                  <option value="{{ size }}" {% if size == nhom.soThanhVienToiDa %}selected{% endif %}>
+                    {{ label }} thành viên
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <button type="submit" class="btn btn-outline-primary fw-semibold">
+              <i class="bi bi-save me-1"></i> Cập nhật
+            </button>
+          </form>
+        {% else %}
+          <span class="text-muted small">Nhóm đã lưu trữ, không thể chỉnh sửa giới hạn.</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Cột trái: Thêm sinh viên đã duyệt vào nhóm (MOD-03-04) -->
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+          <h5 class="fw-bold text-dark mb-3"><i class="bi bi-person-plus text-primary me-2"></i>Thêm sinh viên vào nhóm</h5>
+          <p class="text-muted small">Chỉ hiển thị sinh viên đã được duyệt vào lớp và chưa thuộc nhóm nào trong lớp học phần này.</p>
+
+          {% if nhom.luuTru %}
+            <div class="alert alert-secondary mb-0">Nhóm đã lưu trữ, không thể thêm thành viên mới.</div>
+          {% elif nhom_da_day %}
+            <div class="alert alert-warning mb-0">
+              Nhóm đã đạt giới hạn. Tăng giới hạn thành viên để thêm sinh viên.
+            </div>
+          {% elif sv_kha_dung %}
+            <form method="post">
+              {% csrf_token %}
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Chọn sinh viên</label>
+                <select name="ma_sv" class="form-select" required>
+                  <option value="">-- Chọn sinh viên đã duyệt --</option>
+                  {% for tg in sv_kha_dung %}
+                    <option value="{{ tg.maSinhVien.pk }}">
+                      {{ tg.maSinhVien.maSinhVien }} - {{ tg.maSinhVien.maTaiKhoan.hoTen }} ({{ tg.maSinhVien.maTaiKhoan.email }})
+                    </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                <i class="bi bi-plus-circle me-1"></i> Thêm vào nhóm
+              </button>
+            </form>
+          {% else %}
+            <div class="alert alert-light border text-muted mb-0">
+              Tất cả sinh viên được duyệt trong lớp đều đã có mặt trong nhóm này.
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Cột phải: Danh sách thành viên hiện tại & Gỡ thành viên (MOD-03-05) -->
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-people text-primary me-2"></i>Thành viên hiện tại</h5>
+            <span class="badge bg-primary-subtle text-primary">{{ thanh_vien.count }} thành viên</span>
+          </div>
+
+          {% if thanh_vien %}
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Mã SV</th>
+                    <th>Họ và tên</th>
+                    <th>Ngày tham gia</th>
+                    <th class="text-end">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for tv in thanh_vien %}
+                    <tr>
+                      <td class="fw-semibold">{{ tv.maSinhVien.maSinhVien }}</td>
+                      <td>
+                        <div>{{ tv.maSinhVien.maTaiKhoan.hoTen }}</div>
+                        <small class="text-muted">{{ tv.maSinhVien.maTaiKhoan.email }}</small>
+                      </td>
+                      <td class="small text-muted">{{ tv.ngayThamGia|date:"d/m/Y H:i" }}</td>
+                      <td class="text-end">
+                        {% if not nhom.luuTru %}
+                          <form method="post" action="{% url 'groups:go_thanh_vien' ma_nhom=nhom.maNhom ma_sv=tv.maSinhVien.pk %}"
+                                onsubmit="return confirm('Gỡ sinh viên này khỏi nhóm sẽ đồng thời thu hồi mọi phân công nhiệm vụ liên quan của sinh viên trong nhóm. Tiếp tục?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger btn-sm">
+                              <i class="bi bi-person-dash me-1"></i> Gỡ khỏi nhóm
+                            </button>
+                          </form>
+                        {% else %}
+                          <span class="text-muted small">Đã khóa</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="text-center text-muted py-4">Chưa có sinh viên nào trong nhóm này.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

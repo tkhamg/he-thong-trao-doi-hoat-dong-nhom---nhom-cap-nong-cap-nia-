@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% block title %}Hồ sơ Sinh viên - EDUGroup UED{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-xl-8 col-lg-10">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold text-primary">Hồ sơ cá nhân sinh viên</h5>
+                <span class="badge bg-info text-dark">Sinh viên</span>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="text-muted fw-semibold small">Mã sinh viên</div>
+                        <div class="fw-bold">{{ hoso.maSinhVien }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted fw-semibold small">Lớp hiện tại</div>
+                        <div>{{ hoso.maLopSinhVien.tenLop|default:"Chưa cập nhật" }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted fw-semibold small">Ngành hiện tại</div>
+                        <div>{{ hoso.maLopSinhVien.maNganh.tenNganh|default:"Chưa cập nhật" }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted fw-semibold small">Khoa hiện tại</div>
+                        <div>{{ hoso.maLopSinhVien.maNganh.maKhoa.tenKhoa|default:"Chưa cập nhật" }}</div>
+                    </div>
+                </div>
+
+                <hr>
+                <h6 class="fw-bold mb-3">Chỉnh sửa thông tin</h6>
+                <form method="post" action="{% url 'accounts:profile_sv' %}">
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="student-name" class="form-label fw-semibold">Họ và tên</label>
+                            <input id="student-name" type="text" name="ho_ten" class="form-control"
+                                   maxlength="150" autocomplete="name" value="{{ form_data.ho_ten }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="student-email" class="form-label fw-semibold">Email</label>
+                            <input id="student-email" type="email" name="email" class="form-control"
+                                   maxlength="254" autocomplete="email" value="{{ form_data.email }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="student-faculty" class="form-label fw-semibold">Khoa</label>
+                            <select id="student-faculty" name="ma_khoa" class="form-select" required>
+                                <option value="">-- Chọn Khoa --</option>
+                                {% for khoa in ds_khoa %}
+                                    <option value="{{ khoa.maKhoa }}" {% if form_data.ma_khoa == khoa.maKhoa %}selected{% endif %}>
+                                        {{ khoa.tenKhoa }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="student-major" class="form-label fw-semibold">Ngành</label>
+                            <select id="student-major" name="ma_nganh" class="form-select"
+                                    {% if not form_data.ma_khoa %}disabled{% endif %} required>
+                                <option value="">-- Chọn Ngành --</option>
+                                {% for nganh in ds_nganh %}
+                                    <option value="{{ nganh.maNganh }}" data-khoa="{{ nganh.maKhoa_id }}"
+                                            {% if form_data.ma_nganh == nganh.maNganh %}selected{% endif %}>
+                                        {{ nganh.tenNganh }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="student-class" class="form-label fw-semibold">Lớp sinh hoạt</label>
+                            <select id="student-class" name="ma_lop_sinh_vien" class="form-select"
+                                    {% if not form_data.ma_nganh %}disabled{% endif %} required>
+                                <option value="">-- Chọn Lớp --</option>
+                                {% for lop in ds_lop %}
+                                    <option value="{{ lop.maLopSinhVien }}" data-nganh="{{ lop.maNganh_id }}"
+                                            {% if form_data.ma_lop_sinh_vien == lop.maLopSinhVien %}selected{% endif %}>
+                                        {{ lop.tenLop }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <p class="form-text mt-3 mb-4">Chọn theo thứ tự</p>
+                    <button type="submit" class="btn btn-primary fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i>Lưu thay đổi
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const faculty = document.getElementById('student-faculty');
+    const major = document.getElementById('student-major');
+    const studentClass = document.getElementById('student-class');
+    if (!faculty || !major || !studentClass) return;
+
+    const majors = Array.from(major.options).slice(1);
+    const classes = Array.from(studentClass.options).slice(1);
+
+    function updateClasses() {
+        classes.forEach((option) => {
+            const matches = Boolean(major.value) && option.dataset.nganh === major.value;
+            option.hidden = !matches;
+            option.disabled = !matches;
+        });
+        if (studentClass.selectedOptions[0]?.disabled) studentClass.value = '';
+        studentClass.disabled = !major.value;
+    }
+
+    function updateMajors() {
+        majors.forEach((option) => {
+            const matches = Boolean(faculty.value) && option.dataset.khoa === faculty.value;
+            option.hidden = !matches;
+            option.disabled = !matches;
+        });
+        if (major.selectedOptions[0]?.disabled) major.value = '';
+        major.disabled = !faculty.value;
+        updateClasses();
+    }
+
+    faculty.addEventListener('change', () => {
+        major.value = '';
+        studentClass.value = '';
+        updateMajors();
+    });
+    major.addEventListener('change', () => {
+        studentClass.value = '';
+        updateClasses();
+    });
+    updateMajors();
+})();
+</script>
+{% endblock %}

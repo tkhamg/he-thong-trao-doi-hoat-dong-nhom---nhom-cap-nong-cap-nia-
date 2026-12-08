@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Theo dõi tiến độ các nhóm học tập{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h5 class="fw-bold text-primary mb-0">Theo dõi tiến độ & cảnh báo trễ hạn các nhóm học tập</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tên nhóm</th>
+                        <th>Số nhiệm vụ</th>
+                        <th style="width: 30%;">Tiến độ trung bình</th>
+                        <th>Cảnh báo</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in du_lieu_nhom %}
+                    <tr>
+                        <td class="fw-semibold">{{ item.nhom.tenNhom }}</td>
+                        <td>{{ item.hoan_thanh }}/{{ item.tong_nv }} hoàn thành</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="height: 8px;">
+                                    <div class="progress-bar bg-success" style="width: {{ item.tien_do_tb|stringformat:'f' }}%;"></div>
+                                </div>
+                                <span class="small fw-bold">{{ item.tien_do_tb }}%</span>
+                            </div>
+                        </td>
+                        <td>
+                            {% if item.tre_han > 0 %}
+                                <span class="badge bg-danger">Trễ {{ item.tre_han }} việc</span>
+                            {% else %}
+                                <span class="badge bg-success">Bình thường</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'kanban:board' item.nhom.maNhom %}" class="btn btn-outline-primary btn-sm">
+                                Xem bảng Kanban
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Lớp học phần này chưa có nhóm học tập nào.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
