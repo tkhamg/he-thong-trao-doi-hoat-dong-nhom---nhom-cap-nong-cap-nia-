@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, timedelta
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -63,12 +64,29 @@ class GroupsBusinessRulesTestCase(TestCase):
     def test_01_tao_nhom_tu_dong_tao_kanban(self):
         """MOD-03-01: Tạo nhóm phải tự động khởi tạo BangCongViec + 3 CotCongViec"""
         self._login_session(self.tk_gv)
-        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {'ten_nhom': 'Nhóm 01'})
+        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {
+            'ten_nhom': 'Nhóm 01',
+            'so_thanh_vien_toi_da': '4',
+        })
 
         nhom = NhomHocTap.objects.get(tenNhom='Nhóm 01')
+        self.assertEqual(nhom.soThanhVienToiDa, 4)
+        group_list = self.client.get(reverse('groups:danh_sach_nhom', args=[self.lop.pk]))
+        self.assertContains(group_list, 'name="so_thanh_vien_toi_da"')
+        self.assertContains(group_list, '<option value="5" selected>5 thành viên</option>', html=True)
         bang = BangCongViec.objects.get(maNhom=nhom)
         cot_names = list(CotCongViec.objects.filter(maBang=bang).order_by('thuTu').values_list('tenCot', flat=True))
         self.assertEqual(cot_names, ['Cần làm', 'Đang làm', 'Hoàn thành'])
+
+    def test_group_capacity_rejects_values_outside_dropdown_range(self):
+        self._login_session(self.tk_gv)
+
+        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {
+            'ten_nhom': 'Nhóm sai giới hạn',
+            'so_thanh_vien_toi_da': '11',
+        })
+
+        self.assertFalse(NhomHocTap.objects.filter(tenNhom='Nhóm sai giới hạn').exists())
 
     def test_02_rang_buoc_khoa_ngoai_ghep_da_duyet(self):
         """MOD-03-03 & MOD-03-04: Chỉ SV có trangThai='da_duyet' mới được vào nhóm"""
@@ -159,4 +177,157 @@ class GroupsBusinessRulesTestCase(TestCase):
         self.assertContains(
             response,
             reverse('groups:tham_gia_nhom', args=[nhom.pk]),
+        )
+
+    def test_student_cannot_join_multiple_groups_in_the_same_course(self):
+        first_group = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Một')
+        second_group = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Hai')
+        self._login_session(self.tk_sv_duyet)
+
+        self.client.post(reverse('groups:tham_gia_nhom', args=[first_group.pk]))
+        group_list = self.client.get(reverse('groups:danh_sach_nhom', args=[self.lop.pk]))
+        self.assertContains(group_list, 'Bạn đã thuộc nhóm Nhóm Một trong lớp này')
+        self.client.post(reverse('groups:tham_gia_nhom', args=[second_group.pk]))
+
+        self.assertEqual(
+            ThanhVienNhom.objects.filter(
+                maLopHocPhan=self.lop,
+                maSinhVien=self.sv_duyet,
+            ).count(),
+            1,
+        )
+        self.assertTrue(ThanhVienNhom.objects.filter(
+            maNhom=first_group,
+            maSinhVien=self.sv_duyet,
+        ).exists())
+        self.assertFalse(ThanhVienNhom.objects.filter(
+            maNhom=second_group,
+            maSinhVien=self.sv_duyet,
+        ).exists())
+
+    def test_lecturer_cannot_add_student_who_belongs_to_another_group(self):
+        first_group = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Một')
+        second_group = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Hai')
+        ThanhVienNhom.objects.create(
+            maNhom=first_group,
+            maLopHocPhan=self.lop,
+            maSinhVien=self.sv_duyet,
+        )
+        self._login_session(self.tk_gv)
+        url = reverse('groups:quan_ly_thanh_vien', args=[second_group.pk])
+
+        response = self.client.get(url)
+        self.assertNotContains(response, f'value="{self.sv_duyet.pk}"')
+        self.client.post(url, {'ma_sv': self.sv_duyet.pk})
+
+        self.assertEqual(
+            ThanhVienNhom.objects.filter(
+                maLopHocPhan=self.lop,
+                maSinhVien=self.sv_duyet,
+            ).count(),
+            1,
+        )
+
+    def test_group_capacity_limits_joins_and_can_be_adjusted_safely(self):
+        nhom = NhomHocTap.objects.create(
+            maLopHocPhan=self.lop,
+            tenNhom='Nhóm Giới hạn',
+            soThanhVienToiDa=2,
+        )
+        ThanhVienNhom.objects.create(
+            maNhom=nhom,
+            maLopHocPhan=self.lop,
+            maSinhVien=self.sv_duyet,
+        )
+        ThamGiaLop.objects.filter(
+            maLopHocPhan=self.lop,
+            maSinhVien=self.sv_cho,
+        ).update(trangThai='da_duyet')
+        self._login_session(self.tk_gv)
+        member_url = reverse('groups:quan_ly_thanh_vien', args=[nhom.pk])
+        capacity_page = self.client.get(member_url)
+        self.assertContains(capacity_page, 'id="group-capacity"')
+        self.assertContains(capacity_page, '<option value="2" selected>', html=False)
+
+        self.client.post(member_url, {'ma_sv': self.sv_cho.pk})
+        self.assertEqual(ThanhVienNhom.objects.filter(maNhom=nhom).count(), 2)
+
+        third_account = TaiKhoan.objects.create(
+            email='sv_thu3@ued.udn.vn',
+            matKhauBam='123',
+            hoTen='Sinh Viên Thứ Ba',
+            vaiTro='sinh_vien',
+        )
+        third_student = HoSoSinhVien.objects.create(
+            maTaiKhoan=third_account,
+            maSinhVien='24SPT003',
+        )
+        ThamGiaLop.objects.create(
+            maLopHocPhan=self.lop,
+            maSinhVien=third_student,
+            trangThai='da_duyet',
+        )
+        self._login_session(self.tk_gv)
+        self.client.post(member_url, {'ma_sv': third_student.pk})
+        self.assertFalse(ThanhVienNhom.objects.filter(
+            maNhom=nhom,
+            maSinhVien=third_student,
+        ).exists())
+        self._login_session(third_account)
+        self.client.post(reverse('groups:tham_gia_nhom', args=[nhom.pk]))
+        self.assertFalse(ThanhVienNhom.objects.filter(
+            maNhom=nhom,
+            maSinhVien=third_student,
+        ).exists())
+
+        self._login_session(self.tk_gv)
+        self.client.post(member_url, {
+            'action': 'update_capacity',
+            'so_thanh_vien_toi_da': '1',
+        })
+        nhom.refresh_from_db()
+        self.assertEqual(nhom.soThanhVienToiDa, 2)
+        self.client.post(member_url, {
+            'action': 'update_capacity',
+            'so_thanh_vien_toi_da': '3',
+        })
+        nhom.refresh_from_db()
+        self.assertEqual(nhom.soThanhVienToiDa, 3)
+
+    def test_database_prevents_student_from_belonging_to_two_groups_in_one_course(self):
+        first_group = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Một')
+        second_group = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Hai')
+        ThanhVienNhom.objects.create(
+            maNhom=first_group,
+            maLopHocPhan=self.lop,
+            maSinhVien=self.sv_duyet,
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ThanhVienNhom.objects.create(
+                    maNhom=second_group,
+                    maLopHocPhan=self.lop,
+                    maSinhVien=self.sv_duyet,
+                )
+
+        other_course = LopHocPhan.objects.create(
+            kyHieuLop='24SPT_WEB02',
+            tenLopHocPhan='Thiết kế API',
+            maHocKy=self.hk,
+            maGiangVien=self.gv,
+            maThamGiaBam='WEB02',
+        )
+        other_group = NhomHocTap.objects.create(
+            maLopHocPhan=other_course,
+            tenNhom='Nhóm Khác Lớp',
+        )
+        ThanhVienNhom.objects.create(
+            maNhom=other_group,
+            maLopHocPhan=other_course,
+            maSinhVien=self.sv_duyet,
+        )
+        self.assertEqual(
+            ThanhVienNhom.objects.filter(maSinhVien=self.sv_duyet).count(),
+            2,
         )

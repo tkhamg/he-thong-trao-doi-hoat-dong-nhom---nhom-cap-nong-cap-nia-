@@ -16,16 +16,56 @@
     {% endif %}
   </div>
 
+  <div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+          <h5 class="fw-bold text-dark mb-1">
+            <i class="bi bi-people text-primary me-2"></i>Giới hạn thành viên
+          </h5>
+          <p class="text-muted small mb-0">
+            Hiện có {{ member_count }} / {{ nhom.soThanhVienToiDa }} thành viên. Giới hạn từ 2 đến 10; không thể giảm xuống dưới số thành viên hiện tại.
+          </p>
+        </div>
+        {% if not nhom.luuTru %}
+          <form method="post" class="d-flex flex-wrap align-items-end gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_capacity">
+            <div>
+              <label for="group-capacity" class="form-label fw-semibold small mb-1">Số lượng tối đa</label>
+              <select id="group-capacity" name="so_thanh_vien_toi_da" class="form-select" required>
+                {% for size, label in capacity_choices %}
+                  <option value="{{ size }}" {% if size == nhom.soThanhVienToiDa %}selected{% endif %}>
+                    {{ label }} thành viên
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <button type="submit" class="btn btn-outline-primary fw-semibold">
+              <i class="bi bi-save me-1"></i> Cập nhật
+            </button>
+          </form>
+        {% else %}
+          <span class="text-muted small">Nhóm đã lưu trữ, không thể chỉnh sửa giới hạn.</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
   <div class="row g-4">
     <!-- Cột trái: Thêm sinh viên đã duyệt vào nhóm (MOD-03-04) -->
     <div class="col-lg-5">
       <div class="card border-0 shadow-sm rounded-4">
         <div class="card-body p-4">
           <h5 class="fw-bold text-dark mb-3"><i class="bi bi-person-plus text-primary me-2"></i>Thêm sinh viên vào nhóm</h5>
-          <p class="text-muted small">Chỉ hiển thị sinh viên đã được duyệt (<code>da_duyet</code>) vào lớp học phần này và chưa tham gia nhóm.</p>
+          <p class="text-muted small">Chỉ hiển thị sinh viên đã được duyệt vào lớp và chưa thuộc nhóm nào trong lớp học phần này.</p>
 
           {% if nhom.luuTru %}
             <div class="alert alert-secondary mb-0">Nhóm đã lưu trữ, không thể thêm thành viên mới.</div>
+          {% elif nhom_da_day %}
+            <div class="alert alert-warning mb-0">
+              Nhóm đã đạt giới hạn. Tăng giới hạn thành viên để thêm sinh viên.
+            </div>
           {% elif sv_kha_dung %}
             <form method="post">
               {% csrf_token %}

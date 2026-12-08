@@ -52,6 +52,9 @@ class AccountFlowTests(SimpleTestCase):
         response = self.client.get(reverse('accounts:register'))
         self.assertContains(response, 'id="sv-email"')
         self.assertContains(response, 'id="gv-email"')
+        self.assertContains(response, 'placeholder="MSSV@ued.udn.vn"')
+        self.assertContains(response, 'placeholder="ten@ued.udn.vn"')
+        self.assertNotContains(response, 'sv-email-help')
         self.assertNotContains(response, 'readonly')
         self.assertEqual(response.content.count(b'style="height: 4px;"'), 2)
 

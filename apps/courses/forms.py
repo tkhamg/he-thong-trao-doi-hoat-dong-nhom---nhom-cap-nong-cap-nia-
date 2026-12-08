@@ -22,9 +22,17 @@ class TaoLopHocPhanForm(forms.Form):
             'placeholder': 'Ví dụ: LẬP TRÌNH PYTHON',
         }),
     )
+
+    def __init__(self, *args, instance=None, **kwargs):
+        self.instance = instance
+        super().__init__(*args, **kwargs)
+
     def clean_ky_hieu_lop(self):
         ky_hieu_lop = self.cleaned_data['ky_hieu_lop'].strip().upper()
-        if LopHocPhan.objects.filter(kyHieuLop__iexact=ky_hieu_lop).exists():
+        existing_courses = LopHocPhan.objects.filter(kyHieuLop__iexact=ky_hieu_lop)
+        if self.instance:
+            existing_courses = existing_courses.exclude(pk=self.instance.pk)
+        if existing_courses.exists():
             raise ValidationError('Mã lớp học phần đã được sử dụng.')
         return ky_hieu_lop
 

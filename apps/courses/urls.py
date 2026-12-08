@@ -16,6 +16,16 @@ urlpatterns = [
         name='tao_lop',
     ),
     path(
+        'giang-vien/lop-hoc-phan/<int:ma_lop>/sua/',
+        views.ChinhSuaLopHocPhanView.as_view(),
+        name='sua_lop',
+    ),
+    path(
+        'giang-vien/lop-hoc-phan/<int:ma_lop>/xoa/',
+        views.XoaLopHocPhanView.as_view(),
+        name='xoa_lop',
+    ),
+    path(
         'giang-vien/lop-hoc-phan/<int:ma_lop>/yeu-cau/',
         views.DuyetYeuCauView.as_view(),
         name='duyet_yeu_cau',

@@ -59,6 +59,16 @@
               <a href="{% url 'courses:duyet_yeu_cau' lop.maLopHocPhan %}" class="btn btn-primary btn-sm">
                 <i class="bi bi-person-check me-1"></i> Mở lớp và yêu cầu
               </a>
+              <a href="{% url 'courses:sua_lop' lop.maLopHocPhan %}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-pencil-square me-1"></i> Chỉnh sửa
+              </a>
+              <form method="post" action="{% url 'courses:xoa_lop' lop.maLopHocPhan %}"
+                    onsubmit="return confirm('Xác nhận xóa lớp học phần này? Chỉ xóa được lớp chưa phát sinh dữ liệu liên quan.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm">
+                  <i class="bi bi-trash me-1"></i> Xóa lớp
+                </button>
+              </form>
               <button type="button" class="btn btn-outline-secondary btn-sm copy-code-btn" data-code="{{ lop.maThamGiaBam }}">
                 <i class="bi bi-copy me-1"></i><span>Sao chép mã tham gia</span>
               </button>
