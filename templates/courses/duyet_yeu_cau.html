@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Duyệt yêu cầu tham gia | EDUGroup{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="mb-4">
+    <a href="{% url 'courses:giang_vien_ds_lop' %}" class="text-decoration-none">
+      <i class="bi bi-arrow-left me-1"></i> Danh sách lớp học phần
+    </a>
+    <h1 class="h3 fw-bold mt-3 mb-1">Yêu cầu tham gia</h1>
+    <p class="text-muted mb-0">{{ lop.kyHieuLop }} — {{ lop.tenLopHocPhan }} · {{ lop.maHocKy.tenHocKy }}</p>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="text-muted small">Mã tham gia 6 ký tự để sinh viên nhập</div>
+        <div class="d-flex align-items-center gap-2">
+          <strong class="h4 mb-0 font-monospace">{{ lop.maThamGiaBam }}</strong>
+          <button type="button" class="btn btn-sm btn-outline-secondary copy-code-btn" data-code="{{ lop.maThamGiaBam }}">
+            <i class="bi bi-copy me-1"></i><span>Sao chép</span>
+          </button>
+        </div>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="toggle_status">
+        {% if lop.dongLop %}
+          <button type="submit" class="btn btn-success">
+            <i class="bi bi-unlock me-1"></i> Mở nhận yêu cầu
+          </button>
+        {% else %}
+          <button type="submit" class="btn btn-outline-danger">
+            <i class="bi bi-lock me-1"></i> Đóng nhận yêu cầu
+          </button>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <h2 class="h5 fw-bold mb-3">Yêu cầu đang chờ duyệt</h2>
+  <div class="row g-3 mb-4">
+    {% for item in pending %}
+      <div class="col-xl-6">
+        <article class="card h-100 border-0 shadow-sm rounded-4">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between gap-3 mb-3">
+              <div>
+                <h2 class="h5 fw-bold mb-1">{{ item.maSinhVien.maTaiKhoan.hoTen }}</h2>
+                <div class="text-muted small">Mã sinh viên: {{ item.maSinhVien.maSinhVien }}</div>
+              </div>
+              <span class="badge text-bg-warning align-self-start">Chờ duyệt</span>
+            </div>
+            <div class="text-muted small mb-3">Gửi lúc {{ item.ngayYeuCau|date:"d/m/Y H:i" }}</div>
+            <div class="d-flex gap-2">
+              <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="process_request">
+                <input type="hidden" name="ma_tham_gia" value="{{ item.pk }}">
+                <input type="hidden" name="quyet_dinh" value="da_duyet">
+                <button type="submit" class="btn btn-success btn-sm">
+                  <i class="bi bi-check-lg me-1"></i> Duyệt
+                </button>
+              </form>
+              <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="process_request">
+                <input type="hidden" name="ma_tham_gia" value="{{ item.pk }}">
+                <input type="hidden" name="quyet_dinh" value="tu_choi">
+                <button type="submit" class="btn btn-outline-danger btn-sm">
+                  <i class="bi bi-x-lg me-1"></i> Từ chối
+                </button>
+              </form>
+            </div>
+          </div>
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="card border-0 shadow-sm rounded-4">
+          <div class="card-body text-center py-5">
+            <i class="bi bi-person-check fs-1 text-success"></i>
+            <h2 class="h5 fw-bold mt-3">Không còn yêu cầu chờ duyệt</h2>
+            <p class="text-muted mb-0">Yêu cầu mới sẽ hiển thị tại đây.</p>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <h2 class="h5 fw-bold mb-3">Sinh viên đã được duyệt</h2>
+  <div class="card border-0 shadow-sm rounded-4">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th>Họ tên</th><th>Mã sinh viên</th><th>Email</th></tr></thead>
+        <tbody>
+          {% for item in approved %}
+            <tr>
+              <td>{{ item.maSinhVien.maTaiKhoan.hoTen }}</td>
+              <td>{{ item.maSinhVien.maSinhVien }}</td>
+              <td>{{ item.maSinhVien.maTaiKhoan.email }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" class="text-center text-muted py-4">Chưa có sinh viên được duyệt.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.copy-code-btn').forEach(function (button) {
+  button.addEventListener('click', function () {
+    copyJoinCode(button.dataset.code, button);
+  });
+});
+
+function copyJoinCode(code, button) {
+  function showCopied() {
+    var label = button.querySelector('span');
+    label.textContent = 'Đã sao chép';
+    button.classList.remove('btn-outline-secondary');
+    button.classList.add('btn-success');
+    setTimeout(function () {
+      label.textContent = 'Sao chép';
+      button.classList.remove('btn-success');
+      button.classList.add('btn-outline-secondary');
+    }, 2000);
+  }
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(code).then(showCopied).catch(function () {
+      fallbackCopy(code, showCopied);
+    });
+  } else {
+    fallbackCopy(code, showCopied);
+  }
+}
+
+function fallbackCopy(code, callback) {
+  var input = document.createElement('textarea');
+  input.value = code;
+  input.style.position = 'fixed';
+  input.style.opacity = '0';
+  document.body.appendChild(input);
+  input.select();
+  if (document.execCommand('copy')) callback();
+  document.body.removeChild(input);
+}
+</script>
+{% endblock %}

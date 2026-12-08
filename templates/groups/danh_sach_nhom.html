@@ -122,12 +122,36 @@
                       <i class="bi bi-lock-fill me-1"></i> Nhóm đã lưu trữ (Khóa tham gia)
                     </button>
                   {% else %}
-                    <form method="post" action="{% url 'groups:tham_gia_nhom' ma_nhom=nhom.maNhom %}">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                    <button type="button" class="btn btn-primary btn-sm w-100 fw-semibold"
+                            data-bs-toggle="modal" data-bs-target="#modalThamGiaNhom_{{ nhom.maNhom }}">
                         <i class="bi bi-box-arrow-in-right me-1"></i> Tham gia nhóm này
-                      </button>
-                    </form>
+                    </button>
+                    <div class="modal fade" id="modalThamGiaNhom_{{ nhom.maNhom }}" tabindex="-1"
+                         aria-labelledby="modalThamGiaNhomLabel_{{ nhom.maNhom }}" aria-hidden="true">
+                      <div class="modal-dialog modal-dialog-centered">
+                        <form method="post" action="{% url 'groups:tham_gia_nhom' ma_nhom=nhom.maNhom %}"
+                              class="modal-content border-0 shadow rounded-4">
+                          {% csrf_token %}
+                          <div class="modal-header border-bottom-0 pb-0">
+                            <h5 class="modal-title fw-bold" id="modalThamGiaNhomLabel_{{ nhom.maNhom }}">
+                              Xác nhận tham gia nhóm
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                          </div>
+                          <div class="modal-body">
+                            <p class="mb-2">Bạn có chắc chắn muốn tham gia nhóm <strong>{{ nhom.tenNhom }}</strong>?</p>
+                            <div class="alert alert-warning mb-0" role="note">
+                              <i class="bi bi-exclamation-triangle me-1"></i>
+                              Sau khi tham gia, bạn không thể tự ý rời nhóm. Nếu cần thay đổi, hãy liên hệ giảng viên phụ trách.
+                            </div>
+                          </div>
+                          <div class="modal-footer border-top-0 pt-0">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                            <button type="submit" class="btn btn-primary fw-semibold">Xác nhận tham gia</button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
                   {% endif %}
                 {% endif %}
               </div>

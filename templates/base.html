@@ -202,7 +202,7 @@
 </head>
 <body>
 
-{% with role=request.current_user.vaiTro|default:request.session.user_role|default:"" %}
+{% with role=request.current_user.vaiTro|default:"" %}
 <div class="app-wrapper">
 
     {% if request.current_user or request.session.ma_phien %}
@@ -267,7 +267,7 @@
             {% else %}
                 <!-- ===== GIẢNG VIÊN & SINH VIÊN ===== -->
                 <div class="menu-section-title">Học tập &amp; Giảng dạy</div>
-                <a href="{% if role == 'giang_vien' or '/giang-vien/' in request.path %}/courses/giang-vien/lop-hoc-phan/{% else %}/courses/sinh-vien/tham-gia-lop/{% endif %}"
+                <a href="{% if role == 'giang_vien' or '/giang-vien/' in request.path %}{% url 'courses:giang_vien_ds_lop' %}{% else %}{% url 'courses:sinh_vien_tham_gia' %}{% endif %}"
                    class="nav-item-custom {% if '/courses/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-teal"><i class="bi bi-journal-bookmark-fill"></i></span>
                     <span>Lớp học phần</span>
@@ -316,7 +316,7 @@
                     </div>
                     <div class="text-truncate">
                         <div class="fw-semibold small text-dark text-truncate">
-                            {{ request.current_user.hoTen|default:request.session.user_name|default:"Người dùng" }}
+                            {{ request.current_user.hoTen|default:"Người dùng" }}
                         </div>
                         {% if role == 'quan_tri_vien' or '/quan-tri/' in request.path %}
                             <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" style="font-size: 0.68rem;">Quản trị viên</span>
