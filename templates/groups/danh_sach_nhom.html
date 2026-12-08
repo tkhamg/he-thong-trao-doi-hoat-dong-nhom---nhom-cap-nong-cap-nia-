@@ -58,7 +58,8 @@
                     <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-1"></i> Đang hoạt động</span>
                   {% endif %}
                   <span class="text-muted small fw-medium">
-                    <i class="bi bi-people me-1"></i> {{ nhom.thanhviennhom_set.count }} thành viên
+                    <i class="bi bi-people me-1"></i>
+                    {{ nhom.thanhviennhom_set.count }} / {{ nhom.soThanhVienToiDa }} thành viên
                   </span>
                 </div>
 
@@ -117,9 +118,17 @@
                       </span>
                       <a href="{% url 'kanban:danh_sach' %}" class="btn btn-primary btn-sm">Mở Kanban</a>
                     </div>
+                  {% elif nhom_da_tham_gia %}
+                    <span class="btn btn-outline-secondary btn-sm w-100 disabled">
+                      Bạn đã thuộc nhóm {{ ten_nhom_da_tham_gia }} trong lớp này
+                    </span>
                   {% elif nhom.luuTru %}
                     <button class="btn btn-secondary btn-sm w-100" disabled>
                       <i class="bi bi-lock-fill me-1"></i> Nhóm đã lưu trữ (Khóa tham gia)
+                    </button>
+                  {% elif nhom.thanhviennhom_set.count >= nhom.soThanhVienToiDa %}
+                    <button class="btn btn-outline-secondary btn-sm w-100" disabled>
+                      <i class="bi bi-people me-1"></i> Nhóm đã đủ thành viên
                     </button>
                   {% else %}
                     <button type="button" class="btn btn-primary btn-sm w-100 fw-semibold"
@@ -181,10 +190,17 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <label class="form-label fw-semibold">Tên nhóm học tập <span class="text-danger">*</span></label>
-        <input type="text" name="ten_nhom" class="form-control" placeholder="Ví dụ: Nhóm 01 - Cặp Nồng Cặp Nia" required>
+        <label for="ten-nhom-moi" class="form-label fw-semibold">Tên nhóm học tập <span class="text-danger">*</span></label>
+        <input id="ten-nhom-moi" type="text" name="ten_nhom" class="form-control" placeholder="Ví dụ: Nhóm 01 - Cặp Nồng Cặp Nia" required>
+        <label for="group-capacity-new" class="form-label fw-semibold mt-3">Số thành viên tối đa</label>
+        <select id="group-capacity-new" name="so_thanh_vien_toi_da" class="form-select" required>
+          {% for size, label in capacity_choices %}
+            <option value="{{ size }}" {% if size == 5 %}selected{% endif %}>{{ label }} thành viên</option>
+          {% endfor %}
+        </select>
         <div class="form-text mt-2">
-          <i class="bi bi-info-circle text-primary me-1"></i>
+          <i class="bi bi-info-circle text-primary me-1"></i> Chọn từ 2 đến 10 thành viên, mặc định 5.
+          <br>
           Hệ thống sẽ tự động tạo sẵn <strong>Bảng công việc Kanban</strong> kèm 3 cột (<em>Cần làm, Đang làm, Hoàn thành</em>).
         </div>
       </div>
