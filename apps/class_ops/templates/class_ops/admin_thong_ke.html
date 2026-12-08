@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Thống kê tổng quan - Quản trị EDUGroup{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Thống kê tổng quan hệ thống</h4>
+        <p class="text-muted small mb-0">Theo dõi số liệu người dùng, lớp học phần, nhóm học tập và tiến độ nhiệm vụ.</p>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-sm-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold">Tổng tài khoản</span>
+                    <span class="icon-box icon-blue"><i class="bi bi-people-fill"></i></span>
+                </div>
+                <h3 class="fw-bold mb-1">{{ tong_tai_khoan }}</h3>
+                <div class="small text-muted">SV: {{ so_sinh_vien }} · GV: {{ so_giang_vien }} · Admin: {{ so_quan_tri }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold">Lớp học phần</span>
+                    <span class="icon-box icon-teal"><i class="bi bi-journal-bookmark-fill"></i></span>
+                </div>
+                <h3 class="fw-bold mb-1">{{ tong_lop }}</h3>
+                <div class="small text-success">Đang mở: {{ lop_dang_mo }} lớp</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold">Nhóm học tập</span>
+                    <span class="icon-box icon-indigo"><i class="bi bi-diagram-3-fill"></i></span>
+                </div>
+                <h3 class="fw-bold mb-1">{{ tong_nhom }}</h3>
+                <div class="small text-muted">Đang hoạt động: {{ nhom_hoat_dong }} nhóm</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold">Nhiệm vụ Kanban</span>
+                    <span class="icon-box icon-green"><i class="bi bi-check2-circle"></i></span>
+                </div>
+                <h3 class="fw-bold mb-1">{{ nhiem_vu_hoan_thanh }}/{{ tong_nhiem_vu }}</h3>
+                <div class="small text-primary">Tỷ lệ hoàn thành: {{ ty_le_hoan_thanh }}%</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Tài liệu đã tải lên</div>
+            <div class="fs-5 fw-bold mt-1">{{ tong_tai_lieu }} tệp</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Thông báo lớp học</div>
+            <div class="fs-5 fw-bold mt-1">{{ tong_thong_bao }} thông báo</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Đơn xin vắng chờ duyệt</div>
+            <div class="fs-5 fw-bold text-warning mt-1">{{ don_vang_cho_duyet }} đơn</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Tài khoản bị khóa</div>
+            <div class="fs-5 fw-bold text-danger mt-1">{{ tai_khoan_bi_khoa }} tài khoản</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0">Lớp học phần tiêu biểu</h6>
+                <a href="/quan-tri/lop-hoc-phan/" class="btn btn-sm btn-outline-primary rounded-3">Xem tất cả</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small">
+                        <tr>
+                            <th>Mã lớp</th>
+                            <th>Tên lớp học phần</th>
+                            <th>Giảng viên</th>
+                            <th class="text-center">SV / Nhóm</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for lop in top_lop %}
+                        <tr>
+                            <td class="fw-semibold text-primary">{{ lop.kyHieuLop }}</td>
+                            <td>{{ lop.tenLopHocPhan }}</td>
+                            <td class="small">{{ lop.maGiangVien.maTaiKhoan.hoTen }}</td>
+                            <td class="text-center"><span class="badge bg-light text-dark border">{{ lop.so_sv }} SV · {{ lop.so_nhom }} nhóm</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">Chưa có dữ liệu lớp học phần.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0">Nhật ký hệ thống gần đây</h6>
+                <a href="/quan-tri/nhat-ky/" class="btn btn-sm btn-outline-secondary rounded-3">Chi tiết</a>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for nk in nhat_ky_gan_day %}
+                <div class="list-group-item py-2.5">
+                    <div class="d-flex justify-content-between">
+                        <span class="fw-semibold small">{{ nk.hanhDong }}</span>
+                        <small class="text-muted">{{ nk.thoiDiem|date:"d/m H:i" }}</small>
+                    </div>
+                    <div class="small text-muted">
+                        Thực hiện: {{ nk.nguoiThucHien.hoTen|default:"Hệ thống" }}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="p-4 text-center text-muted small">Chưa có bản ghi nhật ký nào.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

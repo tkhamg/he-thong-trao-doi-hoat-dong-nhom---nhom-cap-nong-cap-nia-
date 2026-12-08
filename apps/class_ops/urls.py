@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, include
 from . import views
 
 app_name = 'class_ops'
@@ -25,4 +25,5 @@ urlpatterns = [
     # MOD-07: Đánh giá đóng góp nhóm học tập (MOD-07-01 -> MOD-07-03)
     path('danh-gia/', views.DanhGiaDongGopView.as_view(), name='danh_gia_tong_quan'),
     path('nhom/<int:ma_nhom>/danh-gia/', views.DanhGiaDongGopView.as_view(), name='danh_gia_nhom'),
+    path('', include('apps.class_ops.admin_urls')),
 ]
