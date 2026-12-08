@@ -9,7 +9,7 @@ from core.models import (
     PhienDangNhap, NhatKyTaiKhoan,
     LopHocPhan, ThamGiaLop,
     ThongBao, YeuCauVangMat,
-    NhomHocTap, ThanhVienNhom, PhanCongNhiemVu, DanhGiaDongGop
+    NhomHocTap, ThanhVienNhom, PhanCongNhiemVu, LichSuNhiemVu, DanhGiaDongGop
 )
 
 
@@ -367,8 +367,38 @@ def xu_ly_yeu_cau_vang_mat(user: TaiKhoan, lop: LopHocPhan, ma_yeu_cau: int, quy
 
 # --- 3. CỤM ĐÁNH GIÁ ĐÓNG GÓP NHÓM (MOD-07-01 -> MOD-07-03) ---
 
+def _trich_xuat_bai_nop_tu_lich_su(ls: LichSuNhiemVu):
+    """Trích xuất liên kết/tệp/ghi chú bài nộp từ LichSuNhiemVu.duLieuMoi."""
+    dl = ls.duLieuMoi if isinstance(ls.duLieuMoi, dict) else {}
+    link_minh_chung = (dl.get('linkMinhChung') or '').strip()
+    file_url = (dl.get('fileUrl') or '').strip()
+    url_xem = file_url or link_minh_chung
+    if not url_xem:
+        return None
+
+    tieu_de_nop = (
+        dl.get('tenTep')
+        or dl.get('tenFile')
+        or dl.get('tieuDeBaiNop')
+        or ('Tệp sản phẩm đã nộp' if file_url else 'Liên kết minh chứng đã nộp')
+    )
+    ghi_chu = (dl.get('ghiChu') or dl.get('moTa') or dl.get('noiDung') or '').strip()
+    return {
+        'ma_lich_su': ls.maLichSu,
+        'ma_nhiem_vu_id': ls.maNhiemVu_id,
+        'tieu_de_nhiem_vu': ls.maNhiemVu.tieuDe if ls.maNhiemVu else '',
+        'tieu_de_nop': str(tieu_de_nop),
+        'url_xem': url_xem,
+        'link_minh_chung': link_minh_chung,
+        'file_url': file_url,
+        'ghi_chu': str(ghi_chu),
+        'nguoi_thuc_hien': ls.nguoiThucHien.hoTen if ls.nguoiThucHien else '',
+        'thoi_diem': ls.thoiDiem,
+    }
+
+
 def lay_bang_danh_gia_nhom(nhom: NhomHocTap):
-    """MOD-07-01 & MOD-07-03: Tổng hợp chỉ số đóng góp Kanban và kết quả đánh giá"""
+    """MOD-07-01 & MOD-07-03: Tổng hợp chỉ số đóng góp Kanban, bài nộp từ lịch sử nhiệm vụ và kết quả đánh giá"""
     thanh_vien_qs = (
         ThanhVienNhom.objects
         .filter(maNhom=nhom)
@@ -376,11 +406,26 @@ def lay_bang_danh_gia_nhom(nhom: NhomHocTap):
         .order_by('maSinhVien__maSinhVien')
     )
 
-    phan_cong_qs = (
+    phan_cong_qs = list(
         PhanCongNhiemVu.objects
         .filter(maNhom=nhom)
-        .select_related('maNhiemVu')
+        .select_related('maNhiemVu__maCot', 'maNhiemVu__nguoiTao')
+        .order_by('-maNhiemVu__ngayTao', '-maNhiemVu__maNhiemVu')
     )
+
+    all_task_ids = [pc.maNhiemVu_id for pc in phan_cong_qs if pc.maNhiemVu_id]
+    lich_su_theo_nv = {}
+    if all_task_ids:
+        lich_su_qs = (
+            LichSuNhiemVu.objects
+            .filter(maNhiemVu_id__in=all_task_ids)
+            .select_related('maNhiemVu', 'nguoiThucHien')
+            .order_by('-thoiDiem', '-maLichSu')
+        )
+        for ls in lich_su_qs:
+            bai = _trich_xuat_bai_nop_tu_lich_su(ls)
+            if bai:
+                lich_su_theo_nv.setdefault(ls.maNhiemVu_id, []).append(bai)
 
     danh_gia_map = {
         dg.maSinhVien_id: dg
@@ -390,11 +435,35 @@ def lay_bang_danh_gia_nhom(nhom: NhomHocTap):
     ket_qua = []
     for tv in thanh_vien_qs:
         sv = tv.maSinhVien
-        tasks_cua_sv = [pc.maNhiemVu for pc in phan_cong_qs if pc.maSinhVien_id == sv.maTaiKhoan_id]
+        phan_cong_sv = [pc for pc in phan_cong_qs if pc.maSinhVien_id == sv.maTaiKhoan_id]
+        tasks_cua_sv = [pc.maNhiemVu for pc in phan_cong_sv if pc.maNhiemVu is not None]
         tong_nv = len(tasks_cua_sv)
         hoan_thanh = sum(1 for t in tasks_cua_sv if t.tienDo == 100)
         tien_do_tb = round(sum(t.tienDo for t in tasks_cua_sv) / tong_nv) if tong_nv > 0 else 0
         ty_le_ht = round((hoan_thanh / tong_nv) * 100) if tong_nv > 0 else 0
+
+        bai_nop_cua_sv = []
+        seen_ids = set()
+        for nv in tasks_cua_sv:
+            for bai in lich_su_theo_nv.get(nv.maNhiemVu, []):
+                if bai['ma_lich_su'] not in seen_ids:
+                    seen_ids.add(bai['ma_lich_su'])
+                    bai_nop_cua_sv.append(bai)
+
+        nhiem_vu_chi_tiet = [
+            {
+                'nhiem_vu': nv,
+                'tieu_de': nv.tieuDe,
+                'mo_ta': nv.moTa or '',
+                'ten_cot': nv.maCot.tenCot if nv.maCot else '',
+                'tien_do': nv.tienDo,
+                'da_hoan_thanh': nv.tienDo == 100,
+                'han_hoan_thanh': nv.hanHoanThanh,
+                'ngay_tao': nv.ngayTao,
+                'bai_nop_list': lich_su_theo_nv.get(nv.maNhiemVu, []),
+            }
+            for nv in tasks_cua_sv
+        ]
 
         ket_qua.append({
             'sinh_vien': sv,
@@ -403,6 +472,8 @@ def lay_bang_danh_gia_nhom(nhom: NhomHocTap):
             'hoan_thanh': hoan_thanh,
             'ty_le_ht': ty_le_ht,
             'tien_do_tb': tien_do_tb,
+            'nhiem_vu_chi_tiet': nhiem_vu_chi_tiet,
+            'bai_nop_cua_sv': bai_nop_cua_sv,
             'danh_gia': danh_gia_map.get(sv.maTaiKhoan_id),
         })
     return ket_qua
