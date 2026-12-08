@@ -93,18 +93,24 @@ class DanhSachNhomView(ActiveSessionMixin, View):
             ds_nhom = ds_nhom.filter(luuTru=True)
 
         nhom_da_tham_gia = set()
+        nhom_sinh_vien_da_tham_gia = None
         if vai_tro == 'sinh_vien' and sv:
-            nhom_da_tham_gia = set(
+            cac_nhom_da_tham_gia = list(
                 ThanhVienNhom.objects.filter(
-                    maLopHocPhan=lop, maSinhVien=sv
-                ).values_list('maNhom_id', flat=True)
+                    maLopHocPhan=lop,
+                    maSinhVien=sv,
+                ).select_related('maNhom')
             )
+            nhom_da_tham_gia = {thanh_vien.maNhom_id for thanh_vien in cac_nhom_da_tham_gia}
+            if cac_nhom_da_tham_gia:
+                nhom_sinh_vien_da_tham_gia = cac_nhom_da_tham_gia[0].maNhom
 
         return render(request, 'groups/danh_sach_nhom.html', {
             'lop': lop,
             'ds_nhom': ds_nhom,
             'la_gv_phu_trach': la_gv_phu_trach,
             'nhom_da_tham_gia': nhom_da_tham_gia,
+            'nhom_sinh_vien_da_tham_gia': nhom_sinh_vien_da_tham_gia,
             'tu_khoa': tu_khoa,
             'trang_thai': trang_thai,
             'so_thanh_vien_mac_dinh': SO_THANH_VIEN_MAC_DINH,
@@ -265,30 +271,46 @@ class ThamGiaNhomView(ActiveSessionMixin, View):
             messages.error(request, "Bạn chưa được duyệt (da_duyet) vào lớp học phần này.")
             return redirect('groups:index')
 
-        with transaction.atomic():
-            nhom_locked = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
-            if nhom_locked.luuTru:
-                messages.error(request, "Nhóm đã lưu trữ (luuTru=True), không thể tham gia mới.")
-                return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
+        try:
+            with transaction.atomic():
+                nhom_locked = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
+                if nhom_locked.luuTru:
+                    messages.error(request, "Nhóm đã lưu trữ (luuTru=True), không thể tham gia mới.")
+                    return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
 
-            if ThanhVienNhom.objects.filter(maNhom=nhom_locked, maSinhVien=sv).exists():
-                messages.info(request, "Bạn đã là thành viên của nhóm này.")
-                return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
+                nhom_da_co = ThanhVienNhom.objects.filter(
+                    maLopHocPhan_id=nhom_locked.maLopHocPhan_id,
+                    maSinhVien=sv,
+                ).select_related('maNhom').first()
+                if nhom_da_co:
+                    if nhom_da_co.maNhom_id == nhom_locked.pk:
+                        messages.info(request, "Bạn đã là thành viên của nhóm này.")
+                    else:
+                        messages.error(request, "Bạn đã tham gia một nhóm khác trong lớp học phần này.")
+                    return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
 
-            so_tv_hien_tai = ThanhVienNhom.objects.filter(maNhom=nhom_locked).count()
-            if so_tv_hien_tai >= nhom_locked.soThanhVienToiDa:
-                messages.error(
-                    request,
-                    f"Nhóm '{nhom_locked.tenNhom}' đã đạt giới hạn tối đa ({nhom_locked.soThanhVienToiDa} thành viên)."
+                so_tv_hien_tai = ThanhVienNhom.objects.filter(maNhom=nhom_locked).count()
+                if so_tv_hien_tai >= nhom_locked.soThanhVienToiDa:
+                    messages.error(
+                        request,
+                        f"Nhóm '{nhom_locked.tenNhom}' đã đạt giới hạn tối đa ({nhom_locked.soThanhVienToiDa} thành viên)."
+                    )
+                    return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
+
+                ThanhVienNhom.objects.create(
+                    maNhom=nhom_locked,
+                    maSinhVien=sv,
+                    maLopHocPhan_id=nhom_locked.maLopHocPhan_id,
+                    trangThaiLop='da_duyet'
                 )
-                return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
-
-            ThanhVienNhom.objects.create(
-                maNhom=nhom_locked,
+        except IntegrityError:
+            if not ThanhVienNhom.objects.filter(
+                maLopHocPhan_id=nhom.maLopHocPhan_id,
                 maSinhVien=sv,
-                maLopHocPhan_id=nhom_locked.maLopHocPhan_id,
-                trangThaiLop='da_duyet'
-            )
+            ).exists():
+                raise
+            messages.error(request, "Bạn đã tham gia một nhóm khác trong lớp học phần này.")
+            return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
 
         messages.success(request, f"Bạn đã tham gia {nhom.tenNhom}.")
         return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
@@ -305,7 +327,9 @@ class QuanLyThanhVienView(ActiveSessionMixin, View):
             return redirect('groups:index')
 
         thanh_vien = ThanhVienNhom.objects.filter(maNhom=nhom).select_related('maSinhVien__maTaiKhoan')
-        da_trong_nhom_ids = thanh_vien.values_list('maSinhVien_id', flat=True)
+        da_trong_nhom_ids = ThanhVienNhom.objects.filter(
+            maLopHocPhan=nhom.maLopHocPhan,
+        ).values_list('maSinhVien_id', flat=True)
 
         sv_kha_dung = ThamGiaLop.objects.filter(
             maLopHocPhan=nhom.maLopHocPhan, trangThai='da_duyet'
@@ -336,29 +360,45 @@ class QuanLyThanhVienView(ActiveSessionMixin, View):
                 messages.error(request, "Sinh viên chưa được duyệt (da_duyet) vào lớp học phần này.")
                 return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
 
-            with transaction.atomic():
-                nhom_locked = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
-                if nhom_locked.luuTru:
-                    messages.error(request, "Nhóm đã lưu trữ (luuTru=True), đã khóa thao tác thêm thành viên.")
-                    return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
+            try:
+                with transaction.atomic():
+                    nhom_locked = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
+                    if nhom_locked.luuTru:
+                        messages.error(request, "Nhóm đã lưu trữ (luuTru=True), đã khóa thao tác thêm thành viên.")
+                        return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
 
-                if ThanhVienNhom.objects.filter(maNhom=nhom_locked, maSinhVien_id=ma_sv).exists():
-                    messages.info(request, "Sinh viên đã có mặt trong nhóm.")
-                    return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
+                    nhom_da_co = ThanhVienNhom.objects.filter(
+                        maLopHocPhan=nhom_locked.maLopHocPhan,
+                        maSinhVien_id=ma_sv,
+                    ).select_related('maNhom').first()
+                    if nhom_da_co:
+                        if nhom_da_co.maNhom_id == nhom_locked.pk:
+                            messages.info(request, "Sinh viên đã có mặt trong nhóm.")
+                        else:
+                            messages.error(request, "Sinh viên đã thuộc một nhóm khác trong lớp học phần này.")
+                        return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
 
-                if ThanhVienNhom.objects.filter(maNhom=nhom_locked).count() >= nhom_locked.soThanhVienToiDa:
-                    messages.error(
-                        request,
-                        f"Nhóm đã đạt sĩ số tối đa ({nhom_locked.soThanhVienToiDa} thành viên), không thể thêm mới."
+                    if ThanhVienNhom.objects.filter(maNhom=nhom_locked).count() >= nhom_locked.soThanhVienToiDa:
+                        messages.error(
+                            request,
+                            f"Nhóm đã đạt sĩ số tối đa ({nhom_locked.soThanhVienToiDa} thành viên), không thể thêm mới."
+                        )
+                        return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
+
+                    ThanhVienNhom.objects.create(
+                        maNhom=nhom_locked,
+                        maSinhVien_id=ma_sv,
+                        maLopHocPhan=nhom_locked.maLopHocPhan,
+                        trangThaiLop='da_duyet'
                     )
-                    return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
-
-                ThanhVienNhom.objects.create(
-                    maNhom=nhom_locked,
+            except IntegrityError:
+                if not ThanhVienNhom.objects.filter(
+                    maLopHocPhan=nhom.maLopHocPhan,
                     maSinhVien_id=ma_sv,
-                    maLopHocPhan=nhom_locked.maLopHocPhan,
-                    trangThaiLop='da_duyet'
-                )
+                ).exists():
+                    raise
+                messages.error(request, "Sinh viên đã thuộc một nhóm khác trong lớp học phần này.")
+                return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
             messages.success(request, "Đã thêm sinh viên vào nhóm.")
         return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
 

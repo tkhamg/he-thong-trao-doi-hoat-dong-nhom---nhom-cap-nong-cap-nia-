@@ -220,6 +220,12 @@ class ThanhVienNhom(models.Model):
     class Meta:
         db_table = 'thanhviennhom'
         unique_together = (('maNhom', 'maSinhVien'),)
+        constraints = [
+            models.UniqueConstraint(
+                fields=('maLopHocPhan', 'maSinhVien'),
+                name='uniq_member_per_course',
+            ),
+        ]
 
 
 # ==========================================

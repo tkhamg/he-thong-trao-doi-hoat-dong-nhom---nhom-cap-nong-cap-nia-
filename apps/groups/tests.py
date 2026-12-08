@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, timedelta
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -238,3 +239,83 @@ class GroupsBusinessRulesTestCase(TestCase):
         self._login_session(self.tk_gv)
         self.client.post(reverse('groups:quan_ly_thanh_vien', args=[nhom.pk]), {'ma_sv': self.sv_duyet.pk})
         self.assertEqual(ThanhVienNhom.objects.filter(maNhom=nhom).count(), 3)
+
+    def test_10_student_can_join_only_one_group_per_course(self):
+        nhom_mot = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Một')
+        nhom_hai = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Hai')
+        self._login_session(self.tk_sv_duyet)
+
+        self.client.post(reverse('groups:tham_gia_nhom', args=[nhom_mot.pk]))
+        response = self.client.get(reverse('groups:danh_sach_nhom', args=[self.lop.pk]))
+        self.assertContains(response, 'Bạn đã tham gia nhóm')
+        self.assertContains(response, nhom_mot.tenNhom)
+
+        self.client.post(reverse('groups:tham_gia_nhom', args=[nhom_hai.pk]))
+        self.assertEqual(
+            ThanhVienNhom.objects.filter(maLopHocPhan=self.lop, maSinhVien=self.sv_duyet).count(),
+            1,
+        )
+        self.assertTrue(ThanhVienNhom.objects.filter(maNhom=nhom_mot, maSinhVien=self.sv_duyet).exists())
+        self.assertFalse(ThanhVienNhom.objects.filter(maNhom=nhom_hai, maSinhVien=self.sv_duyet).exists())
+
+        lop_khac = LopHocPhan.objects.create(
+            kyHieuLop='24SPT_WEB02',
+            tenLopHocPhan='Lớp học phần khác',
+            maHocKy=self.hk,
+            maGiangVien=self.gv,
+            maThamGiaBam='WEB02',
+        )
+        ThamGiaLop.objects.create(
+            maLopHocPhan=lop_khac,
+            maSinhVien=self.sv_duyet,
+            trangThai='da_duyet',
+        )
+        nhom_lop_khac = NhomHocTap.objects.create(maLopHocPhan=lop_khac, tenNhom='Nhóm Lớp Khác')
+        self.client.post(reverse('groups:tham_gia_nhom', args=[nhom_lop_khac.pk]))
+        self.assertTrue(
+            ThanhVienNhom.objects.filter(maNhom=nhom_lop_khac, maSinhVien=self.sv_duyet).exists()
+        )
+
+    def test_11_teacher_can_add_only_students_without_a_group_in_course(self):
+        nhom_da_co_sv = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Đã Có SV')
+        nhom_dich = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Đích')
+        ThanhVienNhom.objects.create(
+            maNhom=nhom_da_co_sv,
+            maSinhVien=self.sv_duyet,
+            maLopHocPhan=self.lop,
+            trangThaiLop='da_duyet',
+        )
+
+        self._login_session(self.tk_gv)
+        response = self.client.get(reverse('groups:quan_ly_thanh_vien', args=[nhom_dich.pk]))
+        self.assertNotContains(response, self.sv_duyet.maSinhVien)
+        self.assertContains(response, 'chưa thuộc bất kỳ nhóm nào')
+
+        self.client.post(
+            reverse('groups:quan_ly_thanh_vien', args=[nhom_dich.pk]),
+            {'ma_sv': self.sv_duyet.pk},
+        )
+        self.assertEqual(
+            ThanhVienNhom.objects.filter(maLopHocPhan=self.lop, maSinhVien=self.sv_duyet).count(),
+            1,
+        )
+        self.assertFalse(ThanhVienNhom.objects.filter(maNhom=nhom_dich, maSinhVien=self.sv_duyet).exists())
+
+    def test_12_database_prevents_duplicate_course_membership(self):
+        nhom_mot = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm DB Một')
+        nhom_hai = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm DB Hai')
+        ThanhVienNhom.objects.create(
+            maNhom=nhom_mot,
+            maSinhVien=self.sv_duyet,
+            maLopHocPhan=self.lop,
+            trangThaiLop='da_duyet',
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ThanhVienNhom.objects.create(
+                    maNhom=nhom_hai,
+                    maSinhVien=self.sv_duyet,
+                    maLopHocPhan=self.lop,
+                    trangThaiLop='da_duyet',
+                )
