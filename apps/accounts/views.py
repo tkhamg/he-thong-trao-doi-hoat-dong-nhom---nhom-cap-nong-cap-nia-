@@ -99,6 +99,14 @@ def dang_ky(request):
             messages.error(request, "Hệ thống nội bộ chỉ chấp nhận email trường cấp có đuôi @ued.udn.vn.")
             return render_register()
 
+        # Ràng buộc email sinh viên phải khớp với mã sinh viên (vd: 1122334455@ued.udn.vn)
+        if vai_tro == 'sinh_vien' and email != f"{ma_dinh_danh}{EMAIL_DOMAIN_NOI_BO}":
+            messages.error(
+                request,
+                f"Email sinh viên phải trùng khớp với mã sinh viên ({ma_dinh_danh}{EMAIL_DOMAIN_NOI_BO})."
+            )
+            return render_register()
+
         if mat_khau != xac_nhan:
             messages.error(request, "Mật khẩu xác nhận không khớp.")
             return render_register()
@@ -280,7 +288,7 @@ def _id_post(request, field_name):
     return value if 0 < value <= 9223372036854775807 else None
 
 
-def _validate_profile_identity(request, account):
+def _validate_profile_identity(request, account, ma_sinh_vien=None):
     ho_ten = request.POST.get('ho_ten', '').strip()
     email = request.POST.get('email', '').strip().lower()
 
@@ -297,6 +305,12 @@ def _validate_profile_identity(request, account):
         return None
     if not _la_email_ued(email):
         messages.error(request, "Hệ thống nội bộ chỉ chấp nhận email trường cấp có đuôi @ued.udn.vn.")
+        return None
+    if ma_sinh_vien and email != f"{ma_sinh_vien}{EMAIL_DOMAIN_NOI_BO}":
+        messages.error(
+            request,
+            f"Email sinh viên phải trùng khớp với mã sinh viên ({ma_sinh_vien}{EMAIL_DOMAIN_NOI_BO})."
+        )
         return None
     if TaiKhoan.objects.filter(email__iexact=email).exclude(pk=account.pk).exists():
         messages.error(request, "Email này đã được tài khoản khác sử dụng.")
@@ -344,7 +358,7 @@ def ho_so_sinh_vien(request):
         }
 
     if request.method == 'POST':
-        identity = _validate_profile_identity(request, tk)
+        identity = _validate_profile_identity(request, tk, ma_sinh_vien=hoso.maSinhVien)
         khoa_id = form_data['ma_khoa']
         nganh_id = form_data['ma_nganh']
         lop_id = form_data['ma_lop_sinh_vien']
