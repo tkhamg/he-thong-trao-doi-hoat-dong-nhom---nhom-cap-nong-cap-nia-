@@ -1,3 +1,8 @@
+import logging
+import shutil
+from pathlib import Path
+
+from django.conf import settings
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views import View
 from django.db import transaction, IntegrityError
@@ -7,13 +12,33 @@ from core.models import (
     TaiKhoan, PhienDangNhap,
     HoSoGiangVien, HoSoSinhVien, LopHocPhan, ThamGiaLop,
     NhomHocTap, ThanhVienNhom,
-    BangCongViec, CotCongViec, NhiemVu, PhanCongNhiemVu,
+    BangCongViec, CotCongViec, NhiemVu, PhanCongNhiemVu, LichSuNhiemVu,
     TinNhan, TaiLieu, DanhGiaDongGop
 )
+
+logger = logging.getLogger(__name__)
 
 SO_THANH_VIEN_MAC_DINH = 6
 SO_THANH_VIEN_MIN = 2
 SO_THANH_VIEN_MAX = 15
+
+
+def _xoa_tep_minh_chung_nhom(ma_nhom):
+    media_root = Path(settings.MEDIA_ROOT).resolve()
+    evidence_root = (media_root / 'kanban_minh_chung').resolve()
+    if evidence_root.parent != media_root:
+        raise OSError("Thư mục minh chứng nhóm nằm ngoài MEDIA_ROOT.")
+
+    group_dir = media_root / 'kanban_minh_chung' / f'nhom_{ma_nhom}'
+    if group_dir.is_symlink():
+        raise OSError("Từ chối xóa thư mục minh chứng là liên kết tượng trưng.")
+    if not group_dir.exists():
+        return
+
+    resolved_group_dir = group_dir.resolve()
+    if resolved_group_dir.parent != evidence_root:
+        raise OSError("Thư mục minh chứng nhóm nằm ngoài thư mục được phép.")
+    shutil.rmtree(resolved_group_dir)
 
 
 def _get_user_context(request):
@@ -84,7 +109,9 @@ class DanhSachNhomView(ActiveSessionMixin, View):
         tu_khoa = request.GET.get('q', '').strip()
         trang_thai = request.GET.get('trang_thai', 'dang_mo')
 
-        ds_nhom = NhomHocTap.objects.filter(maLopHocPhan=lop).prefetch_related('thanhviennhom_set__maSinhVien__maTaiKhoan')
+        ds_nhom = NhomHocTap.objects.filter(
+            maLopHocPhan=lop
+        ).prefetch_related('thanhviennhom_set__maSinhVien__maTaiKhoan')
         if tu_khoa:
             ds_nhom = ds_nhom.filter(tenNhom__icontains=tu_khoa)
         if trang_thai == 'dang_mo':
@@ -173,46 +200,82 @@ class TaoNhomView(ActiveSessionMixin, View):
         return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
 
 
-class SuaTenNhomView(ActiveSessionMixin, View):
-    """Giảng viên phụ trách đổi tên nhóm học tập khi nhóm chưa lưu trữ"""
+class ChinhSuaNhomView(ActiveSessionMixin, View):
+    """Giảng viên phụ trách điều chỉnh tên nhóm và sĩ số tối đa"""
     def post(self, request, ma_nhom):
         nhom = get_object_or_404(NhomHocTap, pk=ma_nhom)
         _, vai_tro, gv, _ = _get_user_context(request)
 
         if not _la_gv_phu_trach_lop(nhom.maLopHocPhan, vai_tro, gv):
-            messages.error(request, "Chỉ giảng viên phụ trách lớp này mới được sửa tên nhóm.")
+            messages.error(request, "Chỉ giảng viên phụ trách lớp này mới được điều chỉnh nhóm.")
             return redirect('groups:index')
 
         if nhom.luuTru:
-            messages.error(request, "Nhóm đã lưu trữ, không thể chỉnh sửa tên.")
+            messages.error(request, "Nhóm đã lưu trữ, không thể điều chỉnh.")
             return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
 
         ten_moi = request.POST.get('ten_nhom', '').strip()
         if not ten_moi:
-            messages.error(request, "Tên nhóm mới không được để trống.")
+            messages.error(request, "Tên nhóm không được để trống.")
             return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
 
         if len(ten_moi) > 120:
             messages.error(request, "Tên nhóm không được vượt quá 120 ký tự.")
             return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
 
-        if ten_moi == nhom.tenNhom:
+        try:
+            gioi_han_moi = int(request.POST.get('so_thanh_vien_toi_da', '').strip())
+        except ValueError:
+            messages.error(request, "Vui lòng chọn sĩ số tối đa hợp lệ.")
+            return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
+
+        if not (SO_THANH_VIEN_MIN <= gioi_han_moi <= SO_THANH_VIEN_MAX):
+            messages.error(
+                request,
+                f"Sĩ số tối đa phải nằm trong khoảng từ {SO_THANH_VIEN_MIN} đến {SO_THANH_VIEN_MAX} thành viên."
+            )
             return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
 
         try:
             with transaction.atomic():
-                nhom.tenNhom = ten_moi
-                nhom.save(update_fields=['tenNhom'])
-                BangCongViec.objects.filter(maNhom=nhom).update(tenBang=f"Bảng công việc - {ten_moi}")
-            messages.success(request, f"Đã đổi tên nhóm thành '{ten_moi}'.")
+                nhom_locked = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
+                if nhom_locked.luuTru:
+                    messages.error(request, "Nhóm đã lưu trữ, không thể điều chỉnh.")
+                    return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
+
+                so_thanh_vien = ThanhVienNhom.objects.filter(maNhom=nhom_locked).count()
+                if gioi_han_moi < so_thanh_vien:
+                    messages.error(
+                        request,
+                        f"Sĩ số tối đa không thể thấp hơn số thành viên hiện tại ({so_thanh_vien})."
+                    )
+                    return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
+
+                doi_ten = nhom_locked.tenNhom != ten_moi
+                nhom_locked.tenNhom = ten_moi
+                nhom_locked.soThanhVienToiDa = gioi_han_moi
+                nhom_locked.save(update_fields=['tenNhom', 'soThanhVienToiDa'])
+                if doi_ten:
+                    BangCongViec.objects.filter(maNhom=nhom_locked).update(
+                        tenBang=f"Bảng công việc - {ten_moi}"
+                    )
+            messages.success(
+                request,
+                f"Đã cập nhật nhóm '{ten_moi}' (tối đa {gioi_han_moi} thành viên)."
+            )
         except IntegrityError:
+            if not NhomHocTap.objects.filter(
+                maLopHocPhan_id=nhom.maLopHocPhan_id,
+                tenNhom=ten_moi,
+            ).exclude(pk=ma_nhom).exists():
+                raise
             messages.error(request, f"Tên nhóm '{ten_moi}' đã tồn tại trong lớp học phần này.")
 
         return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
 
 
 class XoaNhomView(ActiveSessionMixin, View):
-    """Giảng viên phụ trách xóa nhóm khi nhóm chưa phát sinh thành viên hoặc dữ liệu hoạt động"""
+    """Giảng viên phụ trách xóa nhóm và toàn bộ dữ liệu liên quan sau khi xác nhận"""
     def post(self, request, ma_nhom):
         nhom = get_object_or_404(NhomHocTap, pk=ma_nhom)
         ma_lop = nhom.maLopHocPhan_id
@@ -222,33 +285,34 @@ class XoaNhomView(ActiveSessionMixin, View):
             messages.error(request, "Chỉ giảng viên phụ trách lớp này mới được xóa nhóm.")
             return redirect('groups:index')
 
-        if nhom.luuTru:
-            messages.error(request, "Nhóm đang ở trạng thái lưu trữ, vui lòng mở lưu trữ trước nếu cần thao tác.")
-            return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
-
         with transaction.atomic():
             nhom_locked = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
-            co_thanh_vien = ThanhVienNhom.objects.filter(maNhom=nhom_locked).exists()
-            co_nhiem_vu = NhiemVu.objects.filter(maNhom=nhom_locked).exists()
-            co_tin_nhan = TinNhan.objects.filter(maNhom=nhom_locked).exists()
-            co_tai_lieu = TaiLieu.objects.filter(maNhom=nhom_locked).exists()
-            co_danh_gia = DanhGiaDongGop.objects.filter(maNhom=nhom_locked).exists()
-
-            if any([co_thanh_vien, co_nhiem_vu, co_tin_nhan, co_tai_lieu, co_danh_gia]):
-                messages.error(
-                    request,
-                    f"Không thể xóa '{nhom_locked.tenNhom}' vì đã có thành viên hoặc dữ liệu hoạt động. Hãy dùng chức năng 'Lưu trữ' để bảo toàn lịch sử."
-                )
-                return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
-
             ten_da_xoa = nhom_locked.tenNhom
+            ma_nhiem_vu = NhiemVu.objects.filter(maNhom=nhom_locked).values_list('pk', flat=True)
+            LichSuNhiemVu.objects.filter(maNhiemVu_id__in=ma_nhiem_vu).delete()
+            PhanCongNhiemVu.objects.filter(maNhom=nhom_locked).delete()
+            NhiemVu.objects.filter(maNhom=nhom_locked).delete()
+            ThanhVienNhom.objects.filter(maNhom=nhom_locked).delete()
+            TinNhan.objects.filter(maNhom=nhom_locked).delete()
+            TaiLieu.objects.filter(maNhom=nhom_locked).delete()
+            DanhGiaDongGop.objects.filter(maNhom=nhom_locked).delete()
+
             bang = BangCongViec.objects.filter(maNhom=nhom_locked).first()
             if bang:
                 CotCongViec.objects.filter(maBang=bang).delete()
                 bang.delete()
             nhom_locked.delete()
 
-        messages.success(request, f"Đã xóa vĩnh viễn nhóm '{ten_da_xoa}'.")
+        try:
+            _xoa_tep_minh_chung_nhom(ma_nhom)
+        except OSError:
+            logger.exception("Không thể dọn tệp minh chứng của nhóm đã xóa %s.", ma_nhom)
+            messages.warning(
+                request,
+                f"Đã xóa nhóm '{ten_da_xoa}' nhưng không thể dọn toàn bộ tệp minh chứng. Vui lòng liên hệ quản trị viên."
+            )
+        else:
+            messages.success(request, f"Đã xóa nhóm '{ten_da_xoa}' và toàn bộ dữ liệu liên quan.")
         return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
 
 
