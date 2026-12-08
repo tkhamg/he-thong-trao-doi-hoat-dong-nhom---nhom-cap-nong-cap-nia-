@@ -2,7 +2,7 @@
 {% block title %}Bảng Kanban - {{ nhom.tenNhom }}{% endblock %}
 
 {% block content %}
-<!-- Header thông tin nhóm & Thanh tiến độ tổng (MOD-04-04 & MOD-04-11) -->
+<!-- Header thông tin nhóm, Tiến độ tổng & Thống kê % đóng góp thành viên -->
 <div class="card shadow-sm mb-3">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -22,24 +22,60 @@
                 <a href="{% url 'kanban:danh_sach' %}" class="btn btn-outline-dark btn-sm">
                     &larr; Danh sách nhóm
                 </a>
-                {% if la_giang_vien and not nhom.luuTru %}
-                    <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTaoCot">
-                        + Thêm cột
-                    </button>
-                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTaoTask">
-                        + Tạo nhiệm vụ mới
-                    </button>
+                {% if not nhom.luuTru %}
+                    {% if la_giang_vien %}
+                        <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTaoCot">
+                            + Thêm cột
+                        </button>
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTaoTask">
+                            + Giao nhiệm vụ lớn
+                        </button>
+                    {% elif la_sv_nhom %}
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTaoTask">
+                            + Ghi đầu việc của tôi
+                        </button>
+                    {% endif %}
                 {% endif %}
             </div>
         </div>
 
-        <!-- Thanh % hoàn thành chung -->
+        <!-- Thanh % hoàn thành chung của nhóm -->
         <div class="d-flex align-items-center gap-3 mb-3">
             <span class="fw-semibold small text-nowrap">Tiến độ nhóm: {{ tien_do_nhom }}%</span>
             <div class="progress flex-grow-1" style="height: 10px;">
                 <div class="progress-bar bg-success" style="width: {{ tien_do_nhom|stringformat:'f' }}%;"></div>
             </div>
         </div>
+
+        <!-- Bảng tự động thống kê tỷ lệ % đóng góp của từng thành viên -->
+        {% if dong_gop_thanh_vien %}
+        <div class="bg-light rounded border p-2 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-bold text-secondary">Tỷ lệ % đóng góp tự động theo khối lượng hoàn thành</span>
+                <span class="small text-muted">Cập nhật theo tiến độ từng thẻ</span>
+            </div>
+            <div class="row g-2">
+                {% for dg in dong_gop_thanh_vien %}
+                <div class="col-md-4 col-sm-6">
+                    <div class="bg-white border rounded p-2">
+                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                            <span class="fw-semibold text-truncate" title="{{ dg.sinh_vien.maTaiKhoan.hoTen }}">
+                                {{ dg.sinh_vien.maTaiKhoan.hoTen }}
+                            </span>
+                            <span class="badge bg-primary">{{ dg.ty_le_dong_gop }}%</span>
+                        </div>
+                        <div class="progress mb-1" style="height: 5px;">
+                            <div class="progress-bar bg-primary" style="width: {{ dg.ty_le_dong_gop|stringformat:'f' }}%;"></div>
+                        </div>
+                        <div class="text-muted" style="font-size: 0.75rem;">
+                            Xong {{ dg.hoan_thanh }}/{{ dg.so_viec }} đầu việc
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
 
         <!-- Thanh bộ lọc nhiệm vụ (MOD-04-04 & MOD-04-11) -->
         <form method="GET" class="row g-2 align-items-center bg-light p-2 rounded border">
@@ -57,7 +93,7 @@
                     {% endfor %}
                 </select>
             </div>
-            {% if not la_giang_vien %}
+            {% if not la_giang_vien and la_sv_nhom %}
             <div class="col-auto">
                 <div class="form-check form-check-inline mb-0">
                     <input class="form-check-input" type="checkbox" name="cua_toi" value="1" id="locCuaToi"
@@ -73,11 +109,6 @@
                 {% endif %}
             </div>
         </form>
-        {% if tien_do_bo_loc is not None and tu_khoa or loc_sv or chi_cua_toi %}
-            <div class="small text-muted mt-1">
-                Tiến độ trung bình theo bộ lọc hiện tại: <strong>{{ tien_do_bo_loc }}%</strong>
-            </div>
-        {% endif %}
     </div>
 
     <!-- Thanh chuyển Tab cùng trang -->
@@ -108,12 +139,31 @@
                 </div>
             </div>
 
-            <div class="card-body p-2">
+            <div class="card-body p-2 kanban-dropzone" data-ma-cot="{{ item.cot.maCot }}" style="min-height: 220px;">
                 {% for nv in item.nhiem_vu %}
-                <div class="card mb-2 shadow-sm {% if nv.duocGiaoChoToi %}border-start border-primary border-3{% else %}border-0{% endif %}">
+                <div class="card mb-2 shadow-sm kanban-card {% if nv.duocGiaoChoToi %}border-start border-primary border-3{% else %}border-0{% endif %}"
+                     {% if not nhom.luuTru and la_sv_nhom and nv.duocGiaoChoToi or not nhom.luuTru and la_sv_nhom and not nv.doGiangVienGiao %}
+                         draggable="true"
+                         data-action="{% url 'kanban:cap_nhat_nhiem_vu' nhom.maNhom nv.maNhiemVu %}"
+                         data-phien-ban="{{ nv.phienBan }}"
+                         data-cot-hien-tai="{{ nv.maCot_id }}"
+                         style="cursor: grab;"
+                     {% endif %}>
                     <div class="card-body p-3">
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                            <h6 class="card-title fw-bold mb-0">{{ nv.tieuDe }}</h6>
+                            <div>
+                                {% if nv.doGiangVienGiao %}
+                                    <span class="badge bg-warning text-dark mb-1" style="font-size: 0.7rem;">GV giao</span>
+                                {% else %}
+                                    <span class="badge bg-light text-secondary border mb-1" style="font-size: 0.7rem;">Đầu việc nhóm</span>
+                                {% endif %}
+                                {% if nv.daCoMinhChung %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle mb-1" style="font-size: 0.7rem;">
+                                        <i class="bi bi-paperclip"></i> Đã nộp sản phẩm ({{ nv.dsMinhChung|length }})
+                                    </span>
+                                {% endif %}
+                                <h6 class="card-title fw-bold mb-0">{{ nv.tieuDe }}</h6>
+                            </div>
                             <div class="text-nowrap">
                                 {% if nv.tienDo == 100 %}
                                     <span class="badge bg-success">Hoàn thành</span>
@@ -142,19 +192,19 @@
 
                         <div class="d-flex justify-content-between align-items-center small text-muted mb-2">
                             <span>Tiến độ: <strong>{{ nv.tienDo }}%</strong></span>
-                            <span>Hạn: {{ nv.hanHoanThanh|date:"d/m H:i"|default:"--" }}</span>
+                            <span>Hoàn thành: {{ nv.hanHoanThanh|date:"d/m H:i"|default:"--" }}</span>
                         </div>
 
-                        <!-- Thanh công cụ thao tác nhanh trên thẻ -->
+                        <!-- Thanh công cụ thao tác nhanh trên thẻ: Chỉ SV trong nhóm mới được chuyển cột -->
                         <div class="d-flex justify-content-between align-items-center border-top pt-2 gap-1">
-                            {% if la_giang_vien and not nhom.luuTru %}
+                            {% if not nhom.luuTru and la_sv_nhom and nv.duocGiaoChoToi or not nhom.luuTru and la_sv_nhom and not nv.doGiangVienGiao %}
                                 <form class="kanban-ajax-form d-flex gap-1" action="{% url 'kanban:cap_nhat_nhiem_vu' nhom.maNhom nv.maNhiemVu %}">
                                     {% csrf_token %}
                                     <input type="hidden" name="phien_ban" value="{{ nv.phienBan }}">
                                     <select name="ma_cot" class="form-select form-select-sm py-0" style="font-size: 0.8rem;" onchange="submitKanbanForm(this.form)">
                                         {% for c in cac_cot %}
                                             <option value="{{ c.maCot }}" {% if c.maCot == nv.maCot_id %}selected{% endif %}>
-                                                Chuyển: {{ c.tenCot }}
+                                                {{ c.tenCot }}
                                             </option>
                                         {% endfor %}
                                     </select>
@@ -165,13 +215,13 @@
 
                             <button class="btn btn-outline-primary btn-sm py-0 px-2 ms-auto" style="font-size: 0.8rem;"
                                     data-bs-toggle="modal" data-bs-target="#modalChiTietNV{{ nv.maNhiemVu }}">
-                                {% if la_giang_vien %}Quản lý & Lịch sử{% elif nv.duocGiaoChoToi %}Cập nhật tiến độ{% else %}Xem chi tiết{% endif %}
+                                {% if la_giang_vien %}Xem bài nộp & Lịch sử{% elif la_sv_nhom and nv.duocGiaoChoToi or la_sv_nhom and not nv.doGiangVienGiao %}Nộp bài & Tiến độ{% else %}Xem chi tiết{% endif %}
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Modal Chi tiết, Cập nhật & Lịch sử nhiệm vụ (MOD-04-06..12) -->
+                <!-- Modal Chi tiết, Nộp minh chứng, Cập nhật & Lịch sử nhiệm vụ -->
                 <div class="modal fade" id="modalChiTietNV{{ nv.maNhiemVu }}" tabindex="-1">
                     <div class="modal-dialog modal-lg">
                         <div class="modal-content">
@@ -180,24 +230,65 @@
                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
                             <div class="modal-body">
-                                {% if not nhom.luuTru and la_giang_vien or not nhom.luuTru and nv.duocGiaoChoToi %}
-                                <form class="kanban-ajax-form" action="{% url 'kanban:cap_nhat_nhiem_vu' nhom.maNhom nv.maNhiemVu %}">
+                                <!-- Khối hiển thị minh chứng sản phẩm đã nộp (cả GV và SV đều xem & tải được) -->
+                                <div class="bg-light border rounded p-3 mb-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="fw-bold small text-uppercase text-primary">
+                                            <i class="bi bi-folder-check"></i> Sản phẩm & Minh chứng đã nộp
+                                        </span>
+                                        {% if nv.daCoMinhChung %}
+                                            <span class="badge bg-success">Đã có {{ nv.dsMinhChung|length }} minh chứng</span>
+                                        {% else %}
+                                            <span class="badge bg-warning text-dark">Chưa nộp sản phẩm</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if nv.dsMinhChung %}
+                                        <ul class="list-group list-group-flush small">
+                                            {% for mc in nv.dsMinhChung %}
+                                                <li class="list-group-item bg-transparent px-0 py-1 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                                    <div>
+                                                        <strong>{{ mc.nguoiNop }}</strong>
+                                                        <span class="text-muted">({{ mc.thoiDiem }})</span>
+                                                    </div>
+                                                    <div class="d-flex flex-wrap gap-2">
+                                                        {% if mc.fileUrl %}
+                                                            <a href="{{ mc.fileUrl }}" target="_blank" download class="btn btn-sm btn-outline-success py-0 px-2">
+                                                                <i class="bi bi-download"></i> {{ mc.fileName }}
+                                                            </a>
+                                                        {% endif %}
+                                                        {% if mc.link %}
+                                                            <a href="{{ mc.link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-0 px-2">
+                                                                <i class="bi bi-box-arrow-up-right"></i> Mở link bài làm
+                                                            </a>
+                                                        {% endif %}
+                                                    </div>
+                                                </li>
+                                            {% endfor %}
+                                        </ul>
+                                    {% else %}
+                                        <p class="text-muted small mb-0">
+                                            Chưa có tệp bài làm hoặc đường dẫn nào được đính kèm. Sinh viên cần nộp minh chứng trước khi xác nhận hoàn thành 100%.
+                                        </p>
+                                    {% endif %}
+                                </div>
+
+                                {% if not nhom.luuTru and la_sv_nhom and nv.duocGiaoChoToi or not nhom.luuTru and la_sv_nhom and not nv.doGiangVienGiao %}
+                                <form class="kanban-ajax-form" action="{% url 'kanban:cap_nhat_nhiem_vu' nhom.maNhom nv.maNhiemVu %}" enctype="multipart/form-data">
                                     {% csrf_token %}
                                     <input type="hidden" name="phien_ban" value="{{ nv.phienBan }}">
 
-                                    {% if la_giang_vien %}
+                                    {% if not nv.doGiangVienGiao %}
                                     <div class="mb-3">
-                                        <label class="form-label fw-semibold">Tiêu đề nhiệm vụ</label>
+                                        <label class="form-label fw-semibold">Tiêu đề đầu việc</label>
                                         <input type="text" name="tieu_de" value="{{ nv.tieuDe }}" class="form-control" required>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label fw-semibold">Mô tả chi tiết</label>
+                                        <label class="form-label fw-semibold">Mô tả chi tiết nội dung đã làm</label>
                                         <textarea name="mo_ta" class="form-control" rows="2">{{ nv.moTa }}</textarea>
                                     </div>
                                     {% endif %}
 
                                     <div class="row g-3 mb-3">
-                                        {% if la_giang_vien %}
                                         <div class="col-md-4">
                                             <label class="form-label fw-semibold">Cột trạng thái</label>
                                             <select name="ma_cot" class="form-select">
@@ -206,59 +297,67 @@
                                                 {% endfor %}
                                             </select>
                                         </div>
-                                        {% endif %}
 
-                                        <div class="{% if la_giang_vien %}col-md-4{% else %}col-md-6{% endif %}">
+                                        <div class="col-md-4">
                                             <label class="form-label fw-semibold">Tiến độ hoàn thành (0–100%)</label>
                                             <input type="number" name="tien_do" min="0" max="100" value="{{ nv.tienDo }}" class="form-control" required>
                                         </div>
 
-                                        <div class="{% if la_giang_vien %}col-md-4{% else %}col-md-6{% endif %}">
-                                            <label class="form-label fw-semibold">Hạn hoàn thành</label>
+                                        <div class="col-md-4">
+                                            <label class="form-label fw-semibold">Thời gian hoàn thành</label>
                                             <input type="datetime-local" name="han_hoan_thanh"
                                                    value="{{ nv.hanHoanThanh|date:'Y-m-d\TH:i' }}" class="form-control">
                                         </div>
                                     </div>
 
-                                    {% if la_giang_vien %}
-                                    <div class="mb-3">
-                                        <label class="form-label fw-semibold">Phân công thành viên (giữ Ctrl để chọn/bỏ chọn nhiều)</label>
-                                        <select name="nguoi_phu_trach" class="form-select" multiple size="3">
-                                            {% for tv in thanh_vien %}
-                                                <option value="{{ tv.maSinhVien.pk }}"
-                                                    {% if tv.maSinhVien in nv.danhSachPhuTrach %}selected{% endif %}>
-                                                    {{ tv.maSinhVien.maTaiKhoan.hoTen }} ({{ tv.maSinhVien.maSinhVien }})
-                                                </option>
-                                            {% endfor %}
-                                        </select>
+                                    <!-- Khu vực nộp sản phẩm / minh chứng trực tiếp -->
+                                    <div class="row g-3 mb-3 border-top pt-2">
+                                        <div class="col-md-6">
+                                            <label class="form-label fw-semibold small">
+                                                <i class="bi bi-file-earmark-arrow-up"></i> Tải lên tệp sản phẩm (Code, Word, PDF, ZIP ≤ 20MB)
+                                            </label>
+                                            <input type="file" name="tep_minh_chung" class="form-control form-control-sm">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label fw-semibold small">
+                                                <i class="bi bi-link-45deg"></i> Hoặc dán link GitHub / Google Drive
+                                            </label>
+                                            <input type="url" name="link_minh_chung" class="form-control form-control-sm"
+                                                   placeholder="https://github.com/...">
+                                        </div>
                                     </div>
-                                    {% endif %}
 
                                     <div class="d-flex justify-content-between align-items-center">
-                                        <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                                        <button type="submit" class="btn btn-primary">Lưu tiến độ & Nộp bài</button>
                                         <small class="text-muted">Phiên bản dữ liệu: v{{ nv.phienBan }}</small>
                                     </div>
                                 </form>
                                 {% else %}
-                                    <p class="mb-2"><strong>Mô tả:</strong> {{ nv.moTa|default:"Không có mô tả" }}</p>
-                                    <p class="mb-0 text-muted small">Bạn chỉ có quyền xem thông tin nhiệm vụ này.</p>
+                                    <div class="mb-2"><strong>Mô tả:</strong> {{ nv.moTa|default:"Không có mô tả" }}</div>
+                                    <div class="row g-2 small text-muted mb-2">
+                                        <div class="col-sm-4"><strong>Trạng thái:</strong> {{ nv.maCot.tenCot }}</div>
+                                        <div class="col-sm-4"><strong>Tiến độ:</strong> {{ nv.tienDo }}%</div>
+                                        <div class="col-sm-4"><strong>Thời gian hoàn thành:</strong> {{ nv.hanHoanThanh|date:"d/m/Y H:i"|default:"--" }}</div>
+                                    </div>
+                                    {% if la_giang_vien %}
+                                        <p class="mb-0 text-muted small">Chế độ giám sát của Giảng viên (chỉ xem bài nộp, tiến độ và lịch sử thực hiện của nhóm).</p>
+                                    {% else %}
+                                        <p class="mb-0 text-muted small">Bạn chỉ có quyền xem thông tin nhiệm vụ này.</p>
+                                    {% endif %}
                                 {% endif %}
 
-                                {% if la_giang_vien and not nhom.luuTru %}
+                                {% if not nhom.luuTru and la_giang_vien and nv.doGiangVienGiao or not nhom.luuTru and la_sv_nhom and not nv.doGiangVienGiao %}
                                 <form class="kanban-ajax-form mt-2 text-end"
                                       action="{% url 'kanban:xoa_nhiem_vu' nhom.maNhom nv.maNhiemVu %}"
-                                      data-confirm="Xác nhận xóa nhiệm vụ này?">
+                                      data-confirm="Xác nhận xóa đầu việc này?">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Xóa nhiệm vụ</button>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Xóa đầu việc</button>
                                 </form>
                                 {% endif %}
 
-                                <!-- Nhật ký lịch sử thay đổi (MOD-04-12 - Chỉ Giảng viên xem) -->
                                 {% if la_giang_vien %}
                                 <hr>
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <h6 class="fw-bold small text-uppercase text-muted mb-0">Lịch sử cập nhật nhiệm vụ</h6>
-                                </div>
+                                <h6 class="fw-bold small text-uppercase text-muted mb-2">Lịch sử cập nhật nhiệm vụ</h6>
                                 <ul class="list-group list-group-flush small">
                                     {% for ls in nv.lichsunhiemvu_set.all %}
                                         <li class="list-group-item px-0">
@@ -282,7 +381,6 @@
         </div>
     </div>
 
-    <!-- Modal Cấu hình cột (MOD-04-03) -->
     {% if la_giang_vien and not nhom.luuTru %}
     <div class="modal fade" id="modalSuaCot{{ item.cot.maCot }}" tabindex="-1">
         <div class="modal-dialog modal-sm">
@@ -313,7 +411,6 @@
 </div>
 
 {% if la_giang_vien and not nhom.luuTru %}
-<!-- Modal Thêm cột mới (MOD-04-02) -->
 <div class="modal fade" id="modalTaoCot" tabindex="-1">
     <div class="modal-dialog modal-sm">
         <form class="kanban-ajax-form modal-content" action="{% url 'kanban:tao_cot' nhom.maNhom %}">
@@ -331,19 +428,22 @@
         </form>
     </div>
 </div>
+{% endif %}
 
-<!-- Modal Tạo & Giao nhiệm vụ mới (MOD-04-05 & MOD-04-07) -->
+{% if not nhom.luuTru and la_giang_vien or not nhom.luuTru and la_sv_nhom %}
 <div class="modal fade" id="modalTaoTask" tabindex="-1">
     <div class="modal-dialog">
         <form class="kanban-ajax-form modal-content" action="{% url 'kanban:tao_nhiem_vu' nhom.maNhom %}">
             {% csrf_token %}
             <div class="modal-header">
-                <h5 class="modal-title">Tạo & Giao nhiệm vụ mới</h5>
+                <h5 class="modal-title">
+                    {% if la_giang_vien %}Giao nhiệm vụ lớn cho nhóm{% else %}Ghi nhận đầu việc của tôi trong nhóm{% endif %}
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Cột khởi tạo</label>
+                    <label class="form-label fw-semibold">Cột trạng thái</label>
                     <select name="ma_cot" class="form-select" required>
                         {% for c in cac_cot %}
                             <option value="{{ c.maCot }}">{{ c.tenCot }}</option>
@@ -351,17 +451,21 @@
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Tiêu đề nhiệm vụ</label>
-                    <input type="text" name="tieu_de" class="form-control" required>
+                    <label class="form-label fw-semibold">
+                        {% if la_giang_vien %}Tên nhiệm vụ lớn{% else %}Tên đầu việc bạn phụ trách{% endif %}
+                    </label>
+                    <input type="text" name="tieu_de" class="form-control"
+                           placeholder="{% if not la_giang_vien %}Ví dụ: Thiết kế giao diện trang đăng nhập{% endif %}" required>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Mô tả chi tiết</label>
                     <textarea name="mo_ta" class="form-control" rows="2"></textarea>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Hạn hoàn thành</label>
+                    <label class="form-label fw-semibold">Thời gian hoàn thành</label>
                     <input type="datetime-local" name="han_hoan_thanh" class="form-control">
                 </div>
+                {% if la_giang_vien %}
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Phân công thành viên (giữ Ctrl để chọn nhiều)</label>
                     <select name="nguoi_phu_trach" class="form-select" multiple size="3">
@@ -372,9 +476,10 @@
                         {% endfor %}
                     </select>
                 </div>
+                {% endif %}
             </div>
             <div class="modal-footer">
-                <button type="submit" class="btn btn-primary">Lưu nhiệm vụ</button>
+                <button type="submit" class="btn btn-primary">Lưu đầu việc</button>
             </div>
         </form>
     </div>
@@ -412,6 +517,73 @@ document.querySelectorAll('.kanban-ajax-form').forEach(form => {
     form.addEventListener('submit', function(e) {
         e.preventDefault();
         submitKanbanForm(this);
+    });
+});
+
+// Hỗ trợ kéo thả thẻ nhiệm vụ giữa các cột (Chỉ kích hoạt cho Sinh viên được giao / chủ đầu việc)
+const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+let theDangKeo = null;
+
+document.querySelectorAll('.kanban-card[draggable="true"]').forEach(card => {
+    card.addEventListener('dragstart', function(e) {
+        theDangKeo = this;
+        this.style.opacity = '0.55';
+        e.dataTransfer.effectAllowed = 'move';
+    });
+
+    card.addEventListener('dragend', function() {
+        this.style.opacity = '1';
+        theDangKeo = null;
+        document.querySelectorAll('.kanban-dropzone').forEach(z => {
+            z.classList.remove('bg-primary', 'bg-opacity-10', 'border', 'border-primary');
+        });
+    });
+});
+
+document.querySelectorAll('.kanban-dropzone').forEach(zone => {
+    zone.addEventListener('dragover', function(e) {
+        if (!theDangKeo) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        this.classList.add('bg-primary', 'bg-opacity-10', 'border', 'border-primary');
+    });
+
+    zone.addEventListener('dragleave', function() {
+        this.classList.remove('bg-primary', 'bg-opacity-10', 'border', 'border-primary');
+    });
+
+    zone.addEventListener('drop', async function(e) {
+        e.preventDefault();
+        this.classList.remove('bg-primary', 'bg-opacity-10', 'border', 'border-primary');
+        if (!theDangKeo) return;
+
+        const maCotMoi = this.dataset.maCot;
+        const maCotCu = theDangKeo.dataset.cotHienTai;
+        if (maCotMoi === maCotCu) return;
+
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', csrfToken);
+        formData.append('ma_cot', maCotMoi);
+        formData.append('phien_ban', theDangKeo.dataset.phienBan);
+
+        try {
+            const response = await fetch(theDangKeo.dataset.action, {
+                method: 'POST',
+                body: formData,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await response.json();
+            if (data.ok) {
+                window.location.reload();
+            } else {
+                alert(data.error || 'Không thể chuyển cột nhiệm vụ.');
+                if (data.conflict) {
+                    window.location.reload();
+                }
+            }
+        } catch (err) {
+            alert('Lỗi kết nối máy chủ, vui lòng thử lại.');
+        }
     });
 });
 </script>

@@ -17,6 +17,13 @@ from core.models import (
     LopSinhVien, NganhHoc, Khoa, BoMon
 )
 
+EMAIL_DOMAIN_NOI_BO = '@ued.udn.vn'
+
+
+def _la_email_ued(email):
+    """Kiểm tra email có kết thúc bằng @ued.udn.vn và có phần tên phía trước."""
+    return email.endswith(EMAIL_DOMAIN_NOI_BO) and len(email) > len(EMAIL_DOMAIN_NOI_BO)
+
 
 def _lay_ip(request):
     return request.META.get('REMOTE_ADDR') or None
@@ -73,9 +80,13 @@ def dang_ky(request):
             messages.error(request, "Vui lòng điền đầy đủ tất cả các trường bắt buộc.")
             return render_register()
 
-        # Ràng buộc riêng cho Sinh viên: Mã sinh viên chỉ gồm số và đúng 10 chữ số
-        if vai_tro == 'sinh_vien' and not (ma_dinh_danh.isdecimal() and len(ma_dinh_danh) == 10):
-            messages.error(request, "Mã sinh viên phải gồm đúng 10 chữ số (##########).")
+        if not (
+            len(ma_dinh_danh) == 10
+            and ma_dinh_danh.isascii()
+            and ma_dinh_danh.isdigit()
+        ):
+            ten_ma = "Mã sinh viên" if vai_tro == 'sinh_vien' else "Mã giảng viên"
+            messages.error(request, f"{ten_ma} phải gồm đúng 10 chữ số (0-9).")
             return render_register()
 
         if len(ma_dinh_danh) > 30 or len(ho_ten) > 150 or len(email) > 254 or len(mat_khau) > 256:
@@ -88,8 +99,32 @@ def dang_ky(request):
             messages.error(request, "Email không hợp lệ.")
             return render_register()
 
+        if not _la_email_ued(email):
+            messages.error(request, "Hệ thống nội bộ chỉ chấp nhận email trường cấp có đuôi @ued.udn.vn.")
+            return render_register()
+
+        # Ràng buộc email sinh viên phải khớp với mã sinh viên (vd: 1122334455@ued.udn.vn)
+        if vai_tro == 'sinh_vien' and email != f"{ma_dinh_danh}{EMAIL_DOMAIN_NOI_BO}":
+            messages.error(
+                request,
+                f"Email sinh viên phải trùng khớp với mã sinh viên ({ma_dinh_danh}{EMAIL_DOMAIN_NOI_BO})."
+            )
+            return render_register()
+
         if mat_khau != xac_nhan:
             messages.error(request, "Mật khẩu xác nhận không khớp.")
+            return render_register()
+
+        loi_mat_khau = []
+        if len(mat_khau) < 8:
+            loi_mat_khau.append("Mật khẩu phải có ít nhất 8 ký tự.")
+        if not any(char.isalpha() for char in mat_khau):
+            loi_mat_khau.append("Mật khẩu phải có ít nhất một chữ cái.")
+        if not any(char.isdigit() for char in mat_khau):
+            loi_mat_khau.append("Mật khẩu phải có ít nhất một chữ số.")
+        if loi_mat_khau:
+            for loi in loi_mat_khau:
+                messages.error(request, loi)
             return render_register()
 
         try:
@@ -269,7 +304,7 @@ def _id_post(request, field_name):
     return value if 0 < value <= 9223372036854775807 else None
 
 
-def _validate_profile_identity(request, account):
+def _validate_profile_identity(request, account, ma_sinh_vien=None):
     ho_ten = request.POST.get('ho_ten', '').strip()
     email = request.POST.get('email', '').strip().lower()
 
@@ -283,6 +318,15 @@ def _validate_profile_identity(request, account):
         validate_email(email)
     except ValidationError:
         messages.error(request, "Email không hợp lệ.")
+        return None
+    if not _la_email_ued(email):
+        messages.error(request, "Hệ thống nội bộ chỉ chấp nhận email trường cấp có đuôi @ued.udn.vn.")
+        return None
+    if ma_sinh_vien and email != f"{ma_sinh_vien}{EMAIL_DOMAIN_NOI_BO}":
+        messages.error(
+            request,
+            f"Email sinh viên phải trùng khớp với mã sinh viên ({ma_sinh_vien}{EMAIL_DOMAIN_NOI_BO})."
+        )
         return None
     if TaiKhoan.objects.filter(email__iexact=email).exclude(pk=account.pk).exists():
         messages.error(request, "Email này đã được tài khoản khác sử dụng.")
@@ -330,7 +374,7 @@ def ho_so_sinh_vien(request):
         }
 
     if request.method == 'POST':
-        identity = _validate_profile_identity(request, tk)
+        identity = _validate_profile_identity(request, tk, ma_sinh_vien=hoso.maSinhVien)
         khoa_id = form_data['ma_khoa']
         nganh_id = form_data['ma_nganh']
         lop_id = form_data['ma_lop_sinh_vien']

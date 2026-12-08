@@ -25,25 +25,25 @@ def nap_danh_muc_ued():
             "Khoa học dữ liệu": ["22KHDL", "23KHDL", "24KHDL"],
         },
         "Khoa Vật lý - Hóa học": {
-            "Sư phạm Vật lý": [],
+            "Sư phạm Vật lý": ["24SVL"],
         },
         "Khoa Sinh - Môi trường": {
-            "Sư phạm Sinh học": [],
+            "Sư phạm Sinh học": ["24SS"],
         },
         "Khoa Ngữ văn - Truyền thông": {
-            "Sư phạm Ngữ văn": [],
+            "Sư phạm Ngữ văn": ["24SNV"],
         },
         "Khoa Lịch sử - Địa lý - Chính trị": {
-            "Sư phạm Lịch sử": [],
+            "Sư phạm Lịch sử": ["24SLD" ],
         },
         "Khoa Tâm lý - Giáo dục - Công tác xã hội": {
-            "Tâm lý học": [],
+            "Tâm lý học": ["24CTXH"],
         },
         "Khoa Giáo dục Tiểu học - Mầm non": {
-            "Giáo dục Tiểu học": [],
+            "Giáo dục Tiểu học": ["24GDTH", "24GDMN"],
         },
         "Khoa Giáo dục Nghệ thuật và Thể chất": {
-            "Giáo dục Thể chất": [],
+            "Giáo dục Thể chất": ["24GDTC"],
         },
     }
 

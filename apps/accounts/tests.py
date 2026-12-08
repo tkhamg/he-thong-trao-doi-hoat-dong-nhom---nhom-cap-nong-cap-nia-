@@ -48,6 +48,100 @@ class AccountFlowTests(SimpleTestCase):
         self.assertIsNotNone(get_template('accounts/profile_sv.html'))
         self.assertIsNotNone(get_template('accounts/profile_gv.html'))
 
+    def test_registration_emails_are_manual_and_password_bars_are_compact(self):
+        response = self.client.get(reverse('accounts:register'))
+        self.assertContains(response, 'id="sv-email"')
+        self.assertContains(response, 'id="gv-email"')
+        self.assertContains(response, 'placeholder="MSSV@ued.udn.vn"')
+        self.assertContains(response, 'placeholder="ten@ued.udn.vn"')
+        self.assertNotContains(response, 'sv-email-help')
+        self.assertNotContains(response, 'readonly')
+        self.assertEqual(response.content.count(b'style="height: 4px;"'), 2)
+
+
+class RegistrationConstraintTests(TestCase):
+    def setUp(self):
+        self.initial_account_count = TaiKhoan.objects.count()
+
+    def _registration_data(self, role, code='0123456789', **overrides):
+        email = (
+            f'{code}@ued.udn.vn'
+            if role == 'sinh_vien'
+            else 'giangvien1@ued.udn.vn'
+        )
+        data = {
+            'vai_tro': role,
+            'ma_dinh_danh': code,
+            'ho_ten': 'Nguyen Van A',
+            'email': email,
+            'mat_khau': 'X9q!Lm2z',
+            'xac_nhan_mat_khau': 'X9q!Lm2z',
+        }
+        data.update(overrides)
+        return data
+
+    def test_registration_requires_ten_ascii_digits_for_both_roles(self):
+        for role in ('sinh_vien', 'giang_vien'):
+            for code in ('123456789', '12345678a0', '１２３４５６７８９０'):
+                with self.subTest(role=role, code=code):
+                    response = self.client.post(
+                        reverse('accounts:register'),
+                        self._registration_data(role, code=code),
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertContains(response, 'đúng 10 chữ số')
+        self.assertEqual(TaiKhoan.objects.count(), self.initial_account_count)
+
+    def test_registration_rejects_email_outside_ued_domain_for_both_roles(self):
+        invalid_emails = {
+            'sinh_vien': '0123456789@example.com',
+            'giang_vien': 'giangvien@example.com',
+        }
+        for role, email in invalid_emails.items():
+            with self.subTest(role=role):
+                response = self.client.post(
+                    reverse('accounts:register'),
+                    self._registration_data(role, email=email),
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'đuôi @ued.udn.vn')
+        self.assertEqual(TaiKhoan.objects.count(), self.initial_account_count)
+
+    def test_registration_requires_password_letter_number_and_eight_characters(self):
+        weak_passwords = ('12345678', 'Abcdefgh', 'A1bcdef')
+        for role in ('sinh_vien', 'giang_vien'):
+            for password in weak_passwords:
+                with self.subTest(role=role, password=password):
+                    response = self.client.post(
+                        reverse('accounts:register'),
+                        self._registration_data(
+                            role,
+                            mat_khau=password,
+                            xac_nhan_mat_khau=password,
+                        ),
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertContains(response, 'Mật khẩu phải có')
+        self.assertEqual(TaiKhoan.objects.count(), self.initial_account_count)
+
+    def test_registration_accepts_valid_credentials_for_both_roles(self):
+        cases = (
+            ('sinh_vien', '0123456789'),
+            ('giang_vien', '9876543210'),
+        )
+        for role, code in cases:
+            with self.subTest(role=role):
+                response = self.client.post(
+                    reverse('accounts:register'),
+                    self._registration_data(role, code=code),
+                )
+                self.assertRedirects(
+                    response,
+                    reverse('accounts:login'),
+                    fetch_redirect_response=False,
+                )
+        self.assertEqual(TaiKhoan.objects.count(), self.initial_account_count + 2)
+
 
 class ProfileUpdateTests(TestCase):
     def setUp(self):

@@ -202,10 +202,9 @@
 </head>
 <body>
 
-{% with role=request.current_user.vaiTro|default:request.session.user_role|default:"" %}
 <div class="app-wrapper">
 
-    {% if request.current_user or request.session.ma_phien %}
+    {% if request.current_user or current_user or nguoi_dung or request.session.ma_phien %}
     <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) ==================== -->
     <aside class="app-sidebar" id="appSidebar">
         <!-- Logo & Tên hệ thống -->
@@ -222,7 +221,7 @@
         <!-- Danh sách Menu -->
         <div class="sidebar-menu">
 
-            {% if role == 'quan_tri_vien' or '/quan-tri/' in request.path %}
+            {% if request.current_user.vaiTro == 'quan_tri_vien' or current_user.vaiTro == 'quan_tri_vien' or nguoi_dung.vaiTro == 'quan_tri_vien' or '/quan-tri/' in request.path %}
                 <!-- ===== QUẢN TRỊ VIÊN ===== -->
                 <div class="menu-section-title">Quản trị hệ thống</div>
                 <a href="/quan-tri/" class="nav-item-custom {% if request.path == '/quan-tri/' %}active{% endif %}">
@@ -235,7 +234,7 @@
                 </a>
                 <a href="/quan-tri/vai-tro/" class="nav-item-custom {% if 'vai-tro' in request.path %}active{% endif %}">
                     <span class="icon-box icon-purple"><i class="bi bi-person-gear"></i></span>
-                    <span>Phân quyền &amp; Vai trò</span>
+                    <span>Phân quyền & Vai trò</span>
                 </a>
 
                 <div class="menu-section-title">Quản lý đào tạo</div>
@@ -251,7 +250,7 @@
                 <div class="menu-section-title">Giám sát hệ thống</div>
                 <a href="/quan-tri/thong-bao/" class="nav-item-custom {% if 'thong-bao' in request.path %}active{% endif %}">
                     <span class="icon-box icon-amber"><i class="bi bi-megaphone-fill"></i></span>
-                    <span>Thông báo &amp; Đơn vắng</span>
+                    <span>Thông báo & Đơn vắng</span>
                 </a>
                 <a href="/quan-tri/nhat-ky/" class="nav-item-custom {% if 'nhat-ky' in request.path %}active{% endif %}">
                     <span class="icon-box icon-slate"><i class="bi bi-shield-lock-fill"></i></span>
@@ -266,8 +265,8 @@
 
             {% else %}
                 <!-- ===== GIẢNG VIÊN & SINH VIÊN ===== -->
-                <div class="menu-section-title">Học tập &amp; Giảng dạy</div>
-                <a href="{% if role == 'giang_vien' or '/giang-vien/' in request.path %}/courses/giang-vien/lop-hoc-phan/{% else %}/courses/sinh-vien/tham-gia-lop/{% endif %}"
+                <div class="menu-section-title">Học tập & Giảng dạy</div>
+                <a href="{% if request.current_user.vaiTro == 'giang_vien' or current_user.vaiTro == 'giang_vien' or nguoi_dung.vaiTro == 'giang_vien' or '/giang-vien/' in request.path %}/courses/giang-vien/lop-hoc-phan/{% else %}/courses/sinh-vien/tham-gia-lop/{% endif %}"
                    class="nav-item-custom {% if '/courses/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-teal"><i class="bi bi-journal-bookmark-fill"></i></span>
                     <span>Lớp học phần</span>
@@ -284,21 +283,21 @@
                 </a>
                 <a href="#" class="nav-item-custom {% if '/collaboration/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-purple"><i class="bi bi-chat-square-text-fill"></i></span>
-                    <span>Thảo luận &amp; Tài liệu</span>
+                    <span>Thảo luận & Tài liệu</span>
                 </a>
 
-                <div class="menu-section-title">Lớp học &amp; Kết quả</div>
-                <a href="#" class="nav-item-custom {% if 'thong-bao' in request.path or 'vang' in request.path %}active{% endif %}">
+                <div class="menu-section-title">Lớp học & Kết quả</div>
+                <a href="/thong-bao/" class="nav-item-custom {% if 'thong-bao' in request.path or 'vang' in request.path %}active{% endif %}">
                     <span class="icon-box icon-amber"><i class="bi bi-megaphone-fill"></i></span>
-                    <span>Thông báo &amp; Đơn vắng</span>
+                    <span>Thông báo & Đơn vắng</span>
                 </a>
-                <a href="#" class="nav-item-custom {% if 'danh-gia' in request.path %}active{% endif %}">
+                <a href="/danh-gia/" class="nav-item-custom {% if 'danh-gia' in request.path %}active{% endif %}">
                     <span class="icon-box icon-rose"><i class="bi bi-award-fill"></i></span>
                     <span>Đánh giá đóng góp</span>
                 </a>
 
                 <div class="menu-section-title">Cá nhân</div>
-                <a href="{% if role == 'giang_vien' %}{% url 'accounts:profile_gv' %}{% else %}{% url 'accounts:profile_sv' %}{% endif %}"
+                <a href="{% if request.current_user.vaiTro == 'giang_vien' or current_user.vaiTro == 'giang_vien' or nguoi_dung.vaiTro == 'giang_vien' %}{% url 'accounts:profile_gv' %}{% else %}{% url 'accounts:profile_sv' %}{% endif %}"
                    class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-slate"><i class="bi bi-person-vcard-fill"></i></span>
                     <span>Hồ sơ cá nhân</span>
@@ -316,11 +315,14 @@
                     </div>
                     <div class="text-truncate">
                         <div class="fw-semibold small text-dark text-truncate">
-                            {{ request.current_user.hoTen|default:request.session.user_name|default:"Người dùng" }}
+                            {% if request.current_user %}{{ request.current_user.hoTen }}
+                            {% elif current_user %}{{ current_user.hoTen }}
+                            {% elif nguoi_dung %}{{ nguoi_dung.hoTen }}
+                            {% else %}Người dùng{% endif %}
                         </div>
-                        {% if role == 'quan_tri_vien' or '/quan-tri/' in request.path %}
+                        {% if request.current_user.vaiTro == 'quan_tri_vien' or current_user.vaiTro == 'quan_tri_vien' or nguoi_dung.vaiTro == 'quan_tri_vien' or '/quan-tri/' in request.path %}
                             <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" style="font-size: 0.68rem;">Quản trị viên</span>
-                        {% elif role == 'giang_vien' or '/giang-vien/' in request.path %}
+                        {% elif request.current_user.vaiTro == 'giang_vien' or current_user.vaiTro == 'giang_vien' or nguoi_dung.vaiTro == 'giang_vien' or '/giang-vien/' in request.path %}
                             <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.68rem;">Giảng viên</span>
                         {% else %}
                             <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle" style="font-size: 0.68rem;">Sinh viên</span>
@@ -339,8 +341,8 @@
     {% endif %}
 
     <!-- ==================== VÙNG NỘI DUNG CHÍNH BÊN PHẢI ==================== -->
-    <div class="app-main" {% if not request.current_user and not request.session.ma_phien %}style="margin-left: 0;"{% endif %}>
-        {% if request.current_user or request.session.ma_phien %}
+    <div class="app-main" {% if not request.current_user and not current_user and not nguoi_dung and not request.session.ma_phien %}style="margin-left: 0;"{% endif %}>
+        {% if request.current_user or current_user or nguoi_dung or request.session.ma_phien %}
         <!-- Thanh Topbar phía trên -->
         <header class="app-topbar">
             <div class="d-flex align-items-center gap-3">
@@ -371,7 +373,6 @@
     </div>
 
 </div>
-{% endwith %}
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
