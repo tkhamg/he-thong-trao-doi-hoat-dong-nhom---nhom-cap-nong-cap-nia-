@@ -1,0 +1,86 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Tài liệu học tập của bạn - EDUGroup{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Tiêu đề & mô tả đồng bộ trang Nhóm học tập của tôi -->
+    <div class="mb-4">
+        <h2 class="fw-bold text-dark mb-1" style="font-size: 1.75rem;">
+            Tài liệu học tập của bạn
+        </h2>
+        <p class="text-muted mb-0" style="font-size: 0.95rem;">
+            Chọn nhóm học tập hoặc lớp học phần bên dưới để trao đổi thảo luận và chia sẻ tài liệu
+        </p>
+    </div>
+
+    {% if not ds_nhom and not ds_lop %}
+        <!-- Trạng thái trống giống hệt giao diện teammate -->
+        <div class="card border-0 shadow-sm" style="border-radius: 16px; background-color: #ffffff;">
+            <div class="card-body text-center py-5 px-4" style="min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                <div class="mb-3" style="width: 54px; height: 54px; border-radius: 14px; background-color: #f3e8ff; color: #7e22ce; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                    <i class="bi bi-chat-square-text-fill"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-2" style="font-size: 1.15rem;">
+                    Chưa có tài liệu học tập nào
+                </h5>
+                <p class="text-muted mb-0" style="font-size: 0.92rem;">
+                    Bạn chưa có tài liệu học tập nào hoặc chưa tham gia nhóm học tập trong học kỳ này.
+                </p>
+            </div>
+        </div>
+    {% else %}
+        <!-- Danh sách Nhóm học tập -->
+        {% if ds_nhom %}
+            <h6 class="text-uppercase text-muted fw-bold mb-3" style="font-size: 0.75rem; letter-spacing: 0.05em;">
+                Nhóm học tập của bạn
+            </h6>
+            <div class="row g-3 mb-4">
+                {% for nhom in ds_nhom %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="card border-0 shadow-sm h-100" style="border-radius: 14px;">
+                        <div class="card-body d-flex flex-column justify-content-between p-4">
+                            <div class="mb-3">
+                                <span class="badge bg-primary-subtle text-primary mb-2">Nhóm học tập</span>
+                                <h5 class="fw-bold text-dark mb-1">{{ nhom.tenNhom }}</h5>
+                                <p class="text-muted small mb-0">
+                                    Lớp HP: {{ nhom.maLopHocPhan.tenLopHocPhan }}
+                                </p>
+                            </div>
+                            <a href="{% url 'collaboration:room' 'NHOM_HOC_TAP' nhom.maNhom %}" class="btn btn-primary w-100 fw-semibold rounded-3">
+                                Vào phòng trao đổi &amp; tài liệu
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Danh sách Lớp học phần -->
+        {% if ds_lop %}
+            <h6 class="text-uppercase text-muted fw-bold mb-3" style="font-size: 0.75rem; letter-spacing: 0.05em;">
+                Thảo luận chung lớp học phần
+            </h6>
+            <div class="row g-3">
+                {% for lop in ds_lop %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="card border-0 shadow-sm h-100" style="border-radius: 14px;">
+                        <div class="card-body d-flex flex-column justify-content-between p-4">
+                            <div class="mb-3">
+                                <span class="badge bg-success-subtle text-success mb-2">Lớp học phần</span>
+                                <h5 class="fw-bold text-dark mb-1">{{ lop.tenLopHocPhan }}</h5>
+                                <p class="text-muted small mb-0">Mã lớp: {{ lop.kyHieuLop }}</p>
+                            </div>
+                            <a href="{% url 'collaboration:room' 'LOP_HOC_PHAN' lop.maLopHocPhan %}" class="btn btn-outline-primary w-100 fw-semibold rounded-3">
+                                Mở kênh thảo luận chung
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
