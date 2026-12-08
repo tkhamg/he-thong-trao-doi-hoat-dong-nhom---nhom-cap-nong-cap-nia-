@@ -7,8 +7,13 @@ from core.models import (
     TaiKhoan, PhienDangNhap,
     HoSoGiangVien, HoSoSinhVien, LopHocPhan, ThamGiaLop,
     NhomHocTap, ThanhVienNhom,
-    BangCongViec, CotCongViec, PhanCongNhiemVu
+    BangCongViec, CotCongViec, NhiemVu, PhanCongNhiemVu,
+    TinNhan, TaiLieu, DanhGiaDongGop
 )
+
+SO_THANH_VIEN_MAC_DINH = 6
+SO_THANH_VIEN_MIN = 2
+SO_THANH_VIEN_MAX = 15
 
 
 def _get_user_context(request):
@@ -36,41 +41,6 @@ def _get_user_context(request):
 def _la_gv_phu_trach_lop(lop, vai_tro, gv):
     """Kiểm tra đúng giảng viên phụ trách lớp học phần đó"""
     return bool(vai_tro == 'giang_vien' and gv and lop.maGiangVien_id == gv.pk)
-
-
-def _doc_so_thanh_vien_toi_da(request):
-    value = request.POST.get('so_thanh_vien_toi_da')
-    valid_values = {str(size) for size, _ in NhomHocTap.SO_THANH_VIEN_CHOICES}
-    return int(value) if value in valid_values else None
-
-
-def _them_sinh_vien_vao_nhom(ma_nhom, ma_sinh_vien):
-    try:
-        with transaction.atomic():
-            nhom = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
-            if nhom.luuTru:
-                return 'archived'
-
-            existing = ThanhVienNhom.objects.filter(
-                maLopHocPhan_id=nhom.maLopHocPhan_id,
-                maSinhVien_id=ma_sinh_vien,
-            ).first()
-            if existing:
-                return 'same_group' if existing.maNhom_id == nhom.pk else 'other_group'
-
-            member_count = ThanhVienNhom.objects.filter(maNhom=nhom).count()
-            if member_count >= nhom.soThanhVienToiDa:
-                return 'full'
-
-            ThanhVienNhom.objects.create(
-                maNhom=nhom,
-                maLopHocPhan_id=nhom.maLopHocPhan_id,
-                maSinhVien_id=ma_sinh_vien,
-                trangThaiLop='da_duyet',
-            )
-    except IntegrityError:
-        return 'already_assigned'
-    return 'added'
 
 
 class GroupsIndexView(ActiveSessionMixin, View):
@@ -107,7 +77,6 @@ class DanhSachNhomView(ActiveSessionMixin, View):
             ).exists()
         )
 
-        # Ràng buộc quyền truy cập lớp: Chỉ GV phụ trách lớp hoặc SV đã duyệt (da_duyet)
         if not (la_gv_phu_trach or la_sv_da_duyet):
             messages.error(request, "Bạn không có quyền truy cập lớp học phần này.")
             return redirect('groups:index')
@@ -124,30 +93,27 @@ class DanhSachNhomView(ActiveSessionMixin, View):
             ds_nhom = ds_nhom.filter(luuTru=True)
 
         nhom_da_tham_gia = set()
-        ten_nhom_da_tham_gia = None
         if vai_tro == 'sinh_vien' and sv:
-            member = ThanhVienNhom.objects.select_related('maNhom').filter(
-                maLopHocPhan=lop,
-                maSinhVien=sv,
-            ).first()
-            if member:
-                nhom_da_tham_gia = {member.maNhom_id}
-                ten_nhom_da_tham_gia = member.maNhom.tenNhom
+            nhom_da_tham_gia = set(
+                ThanhVienNhom.objects.filter(
+                    maLopHocPhan=lop, maSinhVien=sv
+                ).values_list('maNhom_id', flat=True)
+            )
 
         return render(request, 'groups/danh_sach_nhom.html', {
             'lop': lop,
             'ds_nhom': ds_nhom,
             'la_gv_phu_trach': la_gv_phu_trach,
             'nhom_da_tham_gia': nhom_da_tham_gia,
-            'ten_nhom_da_tham_gia': ten_nhom_da_tham_gia,
-            'capacity_choices': NhomHocTap.SO_THANH_VIEN_CHOICES,
             'tu_khoa': tu_khoa,
             'trang_thai': trang_thai,
+            'so_thanh_vien_mac_dinh': SO_THANH_VIEN_MAC_DINH,
+            'lua_chon_si_so': range(SO_THANH_VIEN_MIN, SO_THANH_VIEN_MAX + 1),
         })
 
 
 class TaoNhomView(ActiveSessionMixin, View):
-    """MOD-03-01: Giảng viên phụ trách tạo nhóm học tập + khởi tạo Bảng Kanban mặc định"""
+    """MOD-03-01: Giảng viên phụ trách tạo nhóm học tập + tùy chọn giới hạn thành viên + Kanban mặc định"""
     def post(self, request, ma_lop):
         lop = get_object_or_404(LopHocPhan, pk=ma_lop)
         _, vai_tro, gv, _ = _get_user_context(request)
@@ -157,12 +123,21 @@ class TaoNhomView(ActiveSessionMixin, View):
             return redirect('groups:index')
 
         ten_nhom = request.POST.get('ten_nhom', '').strip()
-        so_thanh_vien_toi_da = _doc_so_thanh_vien_toi_da(request)
         if not ten_nhom:
             messages.error(request, "Tên nhóm không được để trống.")
             return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
-        if so_thanh_vien_toi_da is None:
-            messages.error(request, "Số thành viên tối đa phải từ 2 đến 10.")
+
+        raw_gioi_han = request.POST.get('so_thanh_vien_toi_da', str(SO_THANH_VIEN_MAC_DINH)).strip()
+        try:
+            gioi_han = int(raw_gioi_han)
+        except ValueError:
+            gioi_han = SO_THANH_VIEN_MAC_DINH
+
+        if not (SO_THANH_VIEN_MIN <= gioi_han <= SO_THANH_VIEN_MAX):
+            messages.error(
+                request,
+                f"Giới hạn thành viên phải nằm trong khoảng từ {SO_THANH_VIEN_MIN} đến {SO_THANH_VIEN_MAX} sinh viên."
+            )
             return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
 
         try:
@@ -170,8 +145,8 @@ class TaoNhomView(ActiveSessionMixin, View):
                 nhom = NhomHocTap.objects.create(
                     maLopHocPhan=lop,
                     tenNhom=ten_nhom,
-                    luuTru=False,
-                    soThanhVienToiDa=so_thanh_vien_toi_da,
+                    soThanhVienToiDa=gioi_han,
+                    luuTru=False
                 )
                 bang = BangCongViec.objects.create(
                     maNhom=nhom,
@@ -182,15 +157,97 @@ class TaoNhomView(ActiveSessionMixin, View):
                     CotCongViec(maBang=bang, tenCot="Đang làm", thuTu=1),
                     CotCongViec(maBang=bang, tenCot="Hoàn thành", thuTu=2),
                 ])
-            messages.success(request, f"Đã tạo '{nhom.tenNhom}' và khởi tạo bảng Kanban mặc định.")
+            messages.success(
+                request,
+                f"Đã tạo '{nhom.tenNhom}' (tối đa {nhom.soThanhVienToiDa} thành viên) và khởi tạo bảng Kanban."
+            )
         except IntegrityError:
             messages.error(request, "Tên nhóm đã tồn tại trong lớp học phần này.")
 
         return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
 
 
+class SuaTenNhomView(ActiveSessionMixin, View):
+    """Giảng viên phụ trách đổi tên nhóm học tập khi nhóm chưa lưu trữ"""
+    def post(self, request, ma_nhom):
+        nhom = get_object_or_404(NhomHocTap, pk=ma_nhom)
+        _, vai_tro, gv, _ = _get_user_context(request)
+
+        if not _la_gv_phu_trach_lop(nhom.maLopHocPhan, vai_tro, gv):
+            messages.error(request, "Chỉ giảng viên phụ trách lớp này mới được sửa tên nhóm.")
+            return redirect('groups:index')
+
+        if nhom.luuTru:
+            messages.error(request, "Nhóm đã lưu trữ, không thể chỉnh sửa tên.")
+            return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
+
+        ten_moi = request.POST.get('ten_nhom', '').strip()
+        if not ten_moi:
+            messages.error(request, "Tên nhóm mới không được để trống.")
+            return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
+
+        if len(ten_moi) > 120:
+            messages.error(request, "Tên nhóm không được vượt quá 120 ký tự.")
+            return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
+
+        if ten_moi == nhom.tenNhom:
+            return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
+
+        try:
+            with transaction.atomic():
+                nhom.tenNhom = ten_moi
+                nhom.save(update_fields=['tenNhom'])
+                BangCongViec.objects.filter(maNhom=nhom).update(tenBang=f"Bảng công việc - {ten_moi}")
+            messages.success(request, f"Đã đổi tên nhóm thành '{ten_moi}'.")
+        except IntegrityError:
+            messages.error(request, f"Tên nhóm '{ten_moi}' đã tồn tại trong lớp học phần này.")
+
+        return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
+
+
+class XoaNhomView(ActiveSessionMixin, View):
+    """Giảng viên phụ trách xóa nhóm khi nhóm chưa phát sinh thành viên hoặc dữ liệu hoạt động"""
+    def post(self, request, ma_nhom):
+        nhom = get_object_or_404(NhomHocTap, pk=ma_nhom)
+        ma_lop = nhom.maLopHocPhan_id
+        _, vai_tro, gv, _ = _get_user_context(request)
+
+        if not _la_gv_phu_trach_lop(nhom.maLopHocPhan, vai_tro, gv):
+            messages.error(request, "Chỉ giảng viên phụ trách lớp này mới được xóa nhóm.")
+            return redirect('groups:index')
+
+        if nhom.luuTru:
+            messages.error(request, "Nhóm đang ở trạng thái lưu trữ, vui lòng mở lưu trữ trước nếu cần thao tác.")
+            return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
+
+        with transaction.atomic():
+            nhom_locked = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
+            co_thanh_vien = ThanhVienNhom.objects.filter(maNhom=nhom_locked).exists()
+            co_nhiem_vu = NhiemVu.objects.filter(maNhom=nhom_locked).exists()
+            co_tin_nhan = TinNhan.objects.filter(maNhom=nhom_locked).exists()
+            co_tai_lieu = TaiLieu.objects.filter(maNhom=nhom_locked).exists()
+            co_danh_gia = DanhGiaDongGop.objects.filter(maNhom=nhom_locked).exists()
+
+            if any([co_thanh_vien, co_nhiem_vu, co_tin_nhan, co_tai_lieu, co_danh_gia]):
+                messages.error(
+                    request,
+                    f"Không thể xóa '{nhom_locked.tenNhom}' vì đã có thành viên hoặc dữ liệu hoạt động. Hãy dùng chức năng 'Lưu trữ' để bảo toàn lịch sử."
+                )
+                return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
+
+            ten_da_xoa = nhom_locked.tenNhom
+            bang = BangCongViec.objects.filter(maNhom=nhom_locked).first()
+            if bang:
+                CotCongViec.objects.filter(maBang=bang).delete()
+                bang.delete()
+            nhom_locked.delete()
+
+        messages.success(request, f"Đã xóa vĩnh viễn nhóm '{ten_da_xoa}'.")
+        return redirect('groups:danh_sach_nhom', ma_lop=ma_lop)
+
+
 class ThamGiaNhomView(ActiveSessionMixin, View):
-    """MOD-03-03: Sinh viên tự tham gia nhóm học tập thuộc lớp đã được duyệt"""
+    """MOD-03-03: Sinh viên tự tham gia nhóm học tập (kiểm tra giới hạn riêng của từng nhóm)"""
     def post(self, request, ma_nhom):
         nhom = get_object_or_404(NhomHocTap, pk=ma_nhom)
         _, _, _, sv = _get_user_context(request)
@@ -198,10 +255,6 @@ class ThamGiaNhomView(ActiveSessionMixin, View):
         if not sv:
             messages.error(request, "Không tìm thấy hồ sơ sinh viên.")
             return redirect('groups:index')
-
-        if nhom.luuTru:
-            messages.error(request, "Nhóm đã lưu trữ (luuTru=True), không thể tham gia mới.")
-            return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
 
         tham_gia_lop = ThamGiaLop.objects.filter(
             maLopHocPhan_id=nhom.maLopHocPhan_id,
@@ -212,25 +265,37 @@ class ThamGiaNhomView(ActiveSessionMixin, View):
             messages.error(request, "Bạn chưa được duyệt (da_duyet) vào lớp học phần này.")
             return redirect('groups:index')
 
-        result = _them_sinh_vien_vao_nhom(nhom.pk, sv.pk)
-        if result == 'added':
-            messages.success(request, f"Bạn đã tham gia {nhom.tenNhom}.")
-        elif result == 'same_group':
-            messages.info(request, "Bạn đã là thành viên của nhóm này.")
-        elif result == 'other_group':
-            messages.error(request, "Bạn đã thuộc một nhóm khác trong lớp học phần này.")
-        elif result == 'full':
-            messages.error(request, "Nhóm đã đủ số lượng thành viên tối đa.")
-        elif result == 'archived':
-            messages.error(request, "Nhóm đã lưu trữ, không thể tham gia.")
-        else:
-            messages.error(request, "Bạn đã được thêm vào một nhóm khác trong lớp này.")
+        with transaction.atomic():
+            nhom_locked = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
+            if nhom_locked.luuTru:
+                messages.error(request, "Nhóm đã lưu trữ (luuTru=True), không thể tham gia mới.")
+                return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
 
+            if ThanhVienNhom.objects.filter(maNhom=nhom_locked, maSinhVien=sv).exists():
+                messages.info(request, "Bạn đã là thành viên của nhóm này.")
+                return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
+
+            so_tv_hien_tai = ThanhVienNhom.objects.filter(maNhom=nhom_locked).count()
+            if so_tv_hien_tai >= nhom_locked.soThanhVienToiDa:
+                messages.error(
+                    request,
+                    f"Nhóm '{nhom_locked.tenNhom}' đã đạt giới hạn tối đa ({nhom_locked.soThanhVienToiDa} thành viên)."
+                )
+                return redirect('groups:danh_sach_nhom', ma_lop=nhom_locked.maLopHocPhan_id)
+
+            ThanhVienNhom.objects.create(
+                maNhom=nhom_locked,
+                maSinhVien=sv,
+                maLopHocPhan_id=nhom_locked.maLopHocPhan_id,
+                trangThaiLop='da_duyet'
+            )
+
+        messages.success(request, f"Bạn đã tham gia {nhom.tenNhom}.")
         return redirect('groups:danh_sach_nhom', ma_lop=nhom.maLopHocPhan_id)
 
 
 class QuanLyThanhVienView(ActiveSessionMixin, View):
-    """MOD-03-04: Giảng viên phụ trách thêm sinh viên đã duyệt vào nhóm"""
+    """MOD-03-04: Giảng viên phụ trách thêm sinh viên đã duyệt vào nhóm (kiểm tra giới hạn của nhóm)"""
     def get(self, request, ma_nhom):
         nhom = get_object_or_404(NhomHocTap, pk=ma_nhom)
         _, vai_tro, gv, _ = _get_user_context(request)
@@ -240,10 +305,7 @@ class QuanLyThanhVienView(ActiveSessionMixin, View):
             return redirect('groups:index')
 
         thanh_vien = ThanhVienNhom.objects.filter(maNhom=nhom).select_related('maSinhVien__maTaiKhoan')
-        da_trong_nhom_ids = ThanhVienNhom.objects.filter(
-            maLopHocPhan=nhom.maLopHocPhan,
-        ).values_list('maSinhVien_id', flat=True)
-        member_count = thanh_vien.count()
+        da_trong_nhom_ids = thanh_vien.values_list('maSinhVien_id', flat=True)
 
         sv_kha_dung = ThamGiaLop.objects.filter(
             maLopHocPhan=nhom.maLopHocPhan, trangThai='da_duyet'
@@ -253,9 +315,8 @@ class QuanLyThanhVienView(ActiveSessionMixin, View):
             'nhom': nhom,
             'thanh_vien': thanh_vien,
             'sv_kha_dung': sv_kha_dung,
-            'member_count': member_count,
-            'nhom_da_day': member_count >= nhom.soThanhVienToiDa,
-            'capacity_choices': NhomHocTap.SO_THANH_VIEN_CHOICES,
+            'so_thanh_vien_toi_da': nhom.soThanhVienToiDa,
+            'da_day_nhom': thanh_vien.count() >= nhom.soThanhVienToiDa,
         })
 
     def post(self, request, ma_nhom):
@@ -266,71 +327,39 @@ class QuanLyThanhVienView(ActiveSessionMixin, View):
             messages.error(request, "Không có quyền thao tác trên lớp học phần này.")
             return redirect('groups:index')
 
-        if nhom.luuTru:
-            messages.error(request, "Nhóm đã lưu trữ (luuTru=True), đã khóa thao tác thêm thành viên.")
-            return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
-
-        if request.POST.get('action') == 'update_capacity':
-            so_thanh_vien_toi_da = _doc_so_thanh_vien_toi_da(request)
-            if so_thanh_vien_toi_da is None:
-                messages.error(request, "Số thành viên tối đa phải từ 2 đến 10.")
+        ma_sv = request.POST.get('ma_sv')
+        if ma_sv:
+            hop_le = ThamGiaLop.objects.filter(
+                maLopHocPhan=nhom.maLopHocPhan, maSinhVien_id=ma_sv, trangThai='da_duyet'
+            ).exists()
+            if not hop_le:
+                messages.error(request, "Sinh viên chưa được duyệt (da_duyet) vào lớp học phần này.")
                 return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
 
             with transaction.atomic():
-                nhom = NhomHocTap.objects.select_for_update().get(pk=nhom.pk)
-                member_count = ThanhVienNhom.objects.filter(maNhom=nhom).count()
-                if nhom.luuTru:
-                    result = 'archived'
-                elif so_thanh_vien_toi_da < member_count:
-                    result = 'below_current'
-                else:
-                    nhom.soThanhVienToiDa = so_thanh_vien_toi_da
-                    nhom.save(update_fields=['soThanhVienToiDa'])
-                    result = 'updated'
+                nhom_locked = NhomHocTap.objects.select_for_update().get(pk=ma_nhom)
+                if nhom_locked.luuTru:
+                    messages.error(request, "Nhóm đã lưu trữ (luuTru=True), đã khóa thao tác thêm thành viên.")
+                    return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
 
-            if result == 'archived':
-                messages.error(request, "Nhóm đã lưu trữ, không thể điều chỉnh số thành viên.")
-            elif result == 'below_current':
-                messages.error(
-                    request,
-                    f"Giới hạn mới không thể thấp hơn {member_count} thành viên hiện tại.",
+                if ThanhVienNhom.objects.filter(maNhom=nhom_locked, maSinhVien_id=ma_sv).exists():
+                    messages.info(request, "Sinh viên đã có mặt trong nhóm.")
+                    return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
+
+                if ThanhVienNhom.objects.filter(maNhom=nhom_locked).count() >= nhom_locked.soThanhVienToiDa:
+                    messages.error(
+                        request,
+                        f"Nhóm đã đạt sĩ số tối đa ({nhom_locked.soThanhVienToiDa} thành viên), không thể thêm mới."
+                    )
+                    return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
+
+                ThanhVienNhom.objects.create(
+                    maNhom=nhom_locked,
+                    maSinhVien_id=ma_sv,
+                    maLopHocPhan=nhom_locked.maLopHocPhan,
+                    trangThaiLop='da_duyet'
                 )
-            else:
-                messages.success(request, "Đã cập nhật số thành viên tối đa của nhóm.")
-            return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
-
-        ma_sv = request.POST.get('ma_sv')
-        if (
-            not ma_sv
-            or not ma_sv.isascii()
-            or not ma_sv.isdecimal()
-            or len(ma_sv) > 19
-            or int(ma_sv) > 9223372036854775807
-        ):
-            messages.error(request, "Vui lòng chọn một sinh viên hợp lệ.")
-            return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
-        hop_le = ThamGiaLop.objects.filter(
-            maLopHocPhan=nhom.maLopHocPhan,
-            maSinhVien_id=ma_sv,
-            trangThai='da_duyet',
-        ).exists()
-        if not hop_le:
-            messages.error(request, "Sinh viên chưa được duyệt (da_duyet) vào lớp học phần này.")
-            return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
-
-        result = _them_sinh_vien_vao_nhom(nhom.pk, int(ma_sv))
-        if result == 'added':
             messages.success(request, "Đã thêm sinh viên vào nhóm.")
-        elif result == 'same_group':
-            messages.info(request, "Sinh viên đã thuộc nhóm này.")
-        elif result == 'other_group':
-            messages.error(request, "Sinh viên đã thuộc một nhóm khác trong lớp học phần này.")
-        elif result == 'full':
-            messages.error(request, "Nhóm đã đủ số lượng thành viên tối đa.")
-        elif result == 'archived':
-            messages.error(request, "Nhóm đã lưu trữ, không thể thêm thành viên.")
-        else:
-            messages.error(request, "Sinh viên vừa được thêm vào một nhóm khác trong lớp này.")
         return redirect('groups:quan_ly_thanh_vien', ma_nhom=ma_nhom)
 
 

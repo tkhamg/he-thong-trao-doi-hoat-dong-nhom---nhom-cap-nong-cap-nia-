@@ -9,6 +9,9 @@ urlpatterns = [
     path('lop/<int:ma_lop>/nhom/', views.DanhSachNhomView.as_view(), name='danh_sach_nhom'),
     # MOD-03-01: Giảng viên phụ trách tạo nhóm học tập mới
     path('lop/<int:ma_lop>/nhom/tao/', views.TaoNhomView.as_view(), name='tao_nhom'),
+    # Nâng cấp MOD-03: Giảng viên sửa tên nhóm & xóa nhóm (khi chưa có dữ liệu)
+    path('nhom/<int:ma_nhom>/sua-ten/', views.SuaTenNhomView.as_view(), name='sua_ten_nhom'),
+    path('nhom/<int:ma_nhom>/xoa/', views.XoaNhomView.as_view(), name='xoa_nhom'),
     # MOD-03-03: Sinh viên tự tham gia nhóm học tập trong lớp đã duyệt
     path('nhom/<int:ma_nhom>/tham-gia/', views.ThamGiaNhomView.as_view(), name='tham_gia_nhom'),
     # MOD-03-04 & MOD-03-05: Giảng viên phụ trách thêm/gỡ thành viên nhóm
