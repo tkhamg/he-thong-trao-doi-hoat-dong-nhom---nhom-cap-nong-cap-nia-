@@ -1,14 +1,17 @@
 from decimal import Decimal, InvalidOperation
+from datetime import date
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.contrib.auth.hashers import make_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from core.models import (
     TaiKhoan, HoSoSinhVien, HoSoGiangVien, LopSinhVien, Khoa,
     PhienDangNhap, NhatKyTaiKhoan,
     LopHocPhan, ThamGiaLop,
-    ThongBao, YeuCauVangMat,
+    ThongBao, ThongBaoDaDoc, YeuCauVangMat, YeuCauVangMatDaXem,
     NhomHocTap, ThanhVienNhom, PhanCongNhiemVu, LichSuNhiemVu, DanhGiaDongGop
 )
 
@@ -242,6 +245,165 @@ def lay_nhat_ky_tai_khoan(limit: int = 30):
 
 # --- 2. CỤM THÔNG BÁO & ĐƠN XIN VẮNG (MOD-06-01 -> MOD-06-06) ---
 
+def lay_ds_lop_cho_thong_bao(user):
+    """Lấy các lớp được xem cùng số mục và số mục chưa xem theo tài khoản."""
+    if user.vaiTro == 'giang_vien':
+        ds_lop = LopHocPhan.objects.filter(maGiangVien_id=user.maTaiKhoan)
+        don_vang_filter = Q(yeucauvangmat__trangThai='cho_duyet')
+        don_vang_cho_duyet_filter = don_vang_filter
+    elif user.vaiTro == 'sinh_vien':
+        lop_ids = ThamGiaLop.objects.filter(
+            maSinhVien_id=user.maTaiKhoan,
+            trangThai='da_duyet',
+        ).values_list('maLopHocPhan_id', flat=True)
+        ds_lop = LopHocPhan.objects.filter(maLopHocPhan__in=lop_ids)
+        don_vang_filter = Q(yeucauvangmat__maSinhVien_id=user.maTaiKhoan)
+        don_vang_cho_duyet_filter = don_vang_filter & Q(
+            yeucauvangmat__trangThai='cho_duyet',
+        )
+    elif user.vaiTro == 'quan_tri_vien':
+        ds_lop = LopHocPhan.objects.all()
+        don_vang_filter = Q(yeucauvangmat__trangThai='cho_duyet')
+        don_vang_cho_duyet_filter = don_vang_filter
+    else:
+        return LopHocPhan.objects.none()
+
+    thong_bao_chua_doc = (
+        ThongBao.objects
+        .filter(maLopHocPhan_id=OuterRef('pk'))
+        .exclude(
+            maThongBao__in=ThongBaoDaDoc.objects.filter(
+                maTaiKhoan=user,
+            ).values('maThongBao_id')
+        )
+    )
+    if user.vaiTro == 'giang_vien':
+        thong_bao_chua_doc = thong_bao_chua_doc.exclude(
+            nguoiDang__maTaiKhoan_id=user.maTaiKhoan,
+        )
+    thong_bao_chua_doc = (
+        thong_bao_chua_doc
+        .order_by()
+        .values('maLopHocPhan_id')
+        .annotate(tong=Count('pk'))
+        .values('tong')[:1]
+    )
+    if user.vaiTro == 'sinh_vien':
+        so_don_vang_chua_xem = Value(0, output_field=IntegerField())
+    else:
+        don_vang_chua_xem = YeuCauVangMat.objects.filter(
+            maLopHocPhan_id=OuterRef('pk'),
+        )
+        don_vang_chua_xem = (
+            don_vang_chua_xem
+            .exclude(
+                maYeuCau__in=YeuCauVangMatDaXem.objects.filter(
+                    maTaiKhoan=user,
+                    trangThaiDaXem=OuterRef('trangThai'),
+                ).values('maYeuCau_id')
+            )
+            .order_by()
+            .values('maLopHocPhan_id')
+            .annotate(tong=Count('pk'))
+            .values('tong')[:1]
+        )
+        so_don_vang_chua_xem = Coalesce(
+            Subquery(don_vang_chua_xem, output_field=IntegerField()),
+            Value(0),
+        )
+
+    return (
+        ds_lop
+        .select_related('maHocKy', 'maGiangVien__maTaiKhoan')
+        .annotate(
+            so_thong_bao=Count('thongbao', distinct=True),
+            so_thong_bao_chua_doc=Coalesce(
+                Subquery(thong_bao_chua_doc, output_field=IntegerField()),
+                Value(0),
+            ),
+            so_don_vang=Count(
+                'yeucauvangmat',
+                filter=don_vang_filter,
+                distinct=True,
+            ),
+            so_don_vang_cho_duyet=Count(
+                'yeucauvangmat',
+                filter=don_vang_cho_duyet_filter,
+                distinct=True,
+            ),
+            so_don_vang_chua_xem=so_don_vang_chua_xem,
+        )
+        .order_by('-maHocKy__ngayBatDau', 'kyHieuLop')
+    )
+
+
+def danh_dau_lop_da_xem(user: TaiKhoan, ds_thong_bao, ds_yeu_cau_vang):
+    """Ghi nhận các thông báo và đơn đang hiển thị đã được tài khoản xem."""
+    thong_bao = list(ds_thong_bao)
+    if user.vaiTro == 'giang_vien':
+        thong_bao = [
+            item for item in thong_bao
+            if item.nguoiDang.maTaiKhoan_id != user.maTaiKhoan
+        ]
+    yeu_cau_vang = list(ds_yeu_cau_vang)
+    if user.vaiTro == 'sinh_vien':
+        yeu_cau_vang = []
+    now = timezone.now()
+
+    with transaction.atomic():
+        thong_bao_ids = [item.maThongBao for item in thong_bao]
+        da_doc_ids = set(
+            ThongBaoDaDoc.objects.filter(
+                maTaiKhoan=user,
+                maThongBao_id__in=thong_bao_ids,
+            ).values_list('maThongBao_id', flat=True)
+        )
+        trang_thai_da_xem = dict(
+            YeuCauVangMatDaXem.objects.filter(
+                maTaiKhoan=user,
+                maYeuCau_id__in=[item.maYeuCau for item in yeu_cau_vang],
+            ).values_list('maYeuCau_id', 'trangThaiDaXem')
+        )
+
+        ThongBaoDaDoc.objects.bulk_create(
+            [
+                ThongBaoDaDoc(
+                    maTaiKhoan=user,
+                    maThongBao_id=thong_bao_id,
+                    ngayDoc=now,
+                )
+                for thong_bao_id in thong_bao_ids
+                if thong_bao_id not in da_doc_ids
+            ],
+            ignore_conflicts=True,
+        )
+        if yeu_cau_vang:
+            YeuCauVangMatDaXem.objects.bulk_create(
+                [
+                    YeuCauVangMatDaXem(
+                        maTaiKhoan=user,
+                        maYeuCau=item,
+                        trangThaiDaXem=item.trangThai,
+                        ngayDoc=now,
+                    )
+                    for item in yeu_cau_vang
+                ],
+                update_conflicts=True,
+                unique_fields=['maTaiKhoan', 'maYeuCau'],
+                update_fields=['trangThaiDaXem', 'ngayDoc'],
+            )
+
+    return {
+        'so_thong_bao_vua_xem': sum(
+            item.maThongBao not in da_doc_ids for item in thong_bao
+        ),
+        'so_don_vang_vua_xem': sum(
+            trang_thai_da_xem.get(item.maYeuCau) != item.trangThai
+            for item in yeu_cau_vang
+        ),
+    }
+
+
 def lay_danh_sach_thong_bao(lop: LopHocPhan):
     """MOD-06-02: Lấy thông báo của lớp theo thứ tự mới nhất"""
     return (
@@ -312,8 +474,12 @@ def gui_yeu_cau_vang_mat(user: TaiKhoan, lop: LopHocPhan, ngay_vang, ly_do: str)
         raise PermissionDenied("Bạn chưa được duyệt vào lớp học phần này.")
 
     ly_do = (ly_do or '').strip()
-    if not ngay_vang or not ly_do:
+    if isinstance(ngay_vang, str):
+        ngay_vang = parse_date(ngay_vang)
+    if not isinstance(ngay_vang, date) or not ly_do:
         raise ValidationError("Vui lòng chọn ngày vắng và nhập lý do cụ thể.")
+    if ngay_vang < timezone.localdate():
+        raise ValidationError("Không thể gửi đơn xin vắng cho ngày trong quá khứ.")
 
     with transaction.atomic():
         hoso_sv = HoSoSinhVien.objects.get(maTaiKhoan=user)

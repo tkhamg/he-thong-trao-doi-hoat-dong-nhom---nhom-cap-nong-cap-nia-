@@ -5,11 +5,25 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
   <div>
     <h4 class="fw-bold text-dark mb-1">
-      {{ lop.tenMonHoc }} <span class="text-primary">({{ lop.kyHieuLop }})</span>
+      {{ lop.tenLopHocPhan }} <span class="text-primary">({{ lop.kyHieuLop }})</span>
     </h4>
     <p class="text-muted small mb-0">
-      Giảng viên phụ trách: <strong>{{ lop.maGiangVien.maTaiKhoan.hoTen }}</strong> · Phòng học: {{ lop.phongHoc|default:"—" }}
+      Giảng viên phụ trách: <strong>{{ lop.maGiangVien.maTaiKhoan.hoTen }}</strong>
+      · Học kỳ: {{ lop.maHocKy.tenHocKy|default:"—" }}
     </p>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      {% if ds_thong_bao %}
+        <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">
+          <i class="bi bi-check2-circle me-1"></i>{{ ds_thong_bao|length }} thông báo · đã xem
+        </span>
+      {% endif %}
+      {% if co_quyen_dang and so_don_vang_cho_duyet %}
+        <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">
+          <i class="bi bi-calendar-x-fill me-1"></i>{{ so_don_vang_cho_duyet }}
+          đơn xin vắng chờ duyệt
+        </span>
+      {% endif %}
+    </div>
   </div>
 
   {% if ds_lop_cua_toi|length > 1 %}
@@ -18,13 +32,26 @@
     <select class="form-select form-select-sm" style="min-width: 220px;" onchange="if(this.value) window.location.href=this.value;">
       {% for item in ds_lop_cua_toi %}
         <option value="{% url 'class_ops:thong_bao_lop' item.maLopHocPhan %}" {% if item.maLopHocPhan == lop.maLopHocPhan %}selected{% endif %}>
-          {{ item.kyHieuLop }} — {{ item.tenMonHoc }}
+          {{ item.kyHieuLop }} — {{ item.tenLopHocPhan }}
         </option>
       {% endfor %}
     </select>
   </div>
   {% endif %}
 </div>
+
+{% if so_thong_bao_vua_xem or so_don_vang_vua_xem %}
+<div class="alert alert-success d-flex align-items-center gap-2 border-0 shadow-sm rounded-3 mb-4" role="status">
+  <i class="bi bi-check-circle-fill"></i>
+  <span>
+    {% if current_user.vaiTro == 'sinh_vien' %}
+      Đã đánh dấu {{ so_thong_bao_vua_xem }} thông báo là đã xem.
+    {% else %}
+      Đã đánh dấu {{ so_thong_bao_vua_xem }} thông báo và {{ so_don_vang_vua_xem }} đơn xin vắng là đã xem.
+    {% endif %}
+  </span>
+</div>
+{% endif %}
 
 <div class="row g-4">
   <!-- CỘT TRÁI: BẢNG TIN THÔNG BÁO LỚP HỌC PHẦN (MOD-06-01 -> MOD-06-03) -->
@@ -147,12 +174,12 @@
         {% csrf_token %}
         <div class="mb-3">
           <label class="form-label small fw-semibold text-secondary">Ngày xin vắng <span class="text-danger">*</span></label>
-          <input type="date" name="ngay_vang" required class="form-control">
+          <input type="date" name="ngay_vang" min="{{ ngay_hom_nay|date:'Y-m-d' }}" required class="form-control">
         </div>
         <div class="mb-3">
           <label class="form-label small fw-semibold text-secondary">Lý do xin vắng <span class="text-danger">*</span></label>
           <textarea name="ly_do" rows="2" required
-                    placeholder="Ghi rõ lý do chính đáng (ốm đau, việc gia đình...)"
+                    placeholder="Ghi rõ lý do"
                     class="form-control"></textarea>
         </div>
         <button type="submit" class="btn btn-warning text-dark fw-semibold w-100">
@@ -169,7 +196,14 @@
           <i class="bi bi-clipboard-check text-primary me-2"></i>
           {% if co_quyen_dang %}Đơn xin vắng của sinh viên{% else %}Lịch sử đơn xin vắng của bạn{% endif %}
         </h6>
-        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">{{ ds_yeu_cau_vang|length }}</span>
+        <div class="d-flex gap-1">
+          <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">{{ ds_yeu_cau_vang|length }}</span>
+          {% if so_don_vang_cho_duyet %}
+            <span class="badge bg-danger rounded-pill">
+              {{ so_don_vang_cho_duyet }} {% if co_quyen_dang %}chờ duyệt{% else %}đang chờ{% endif %}
+            </span>
+          {% endif %}
+        </div>
       </div>
 
       <div class="list-group list-group-flush">
