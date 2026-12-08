@@ -6,7 +6,7 @@ app_name = 'class_ops'
 urlpatterns = [
     path('dev-login/<str:role>/', views.dev_switch_role_view, name='dev_switch_role'),
 
-    # MOD-08: Quản trị tài khoản (MOD-08-01 -> MOD-08-06)
+    # MOD-08: Quản trị tài khoản & Nhật ký (MOD-08-01 -> MOD-08-06)
     path('quan-tri/tai-khoan/', views.QuanLyTaiKhoanView.as_view(), name='quan_ly_tai_khoan'),
     path('quan-tri/nhat-ky/', views.QuanLyTaiKhoanView.as_view(), {'active_tab': 'nhat_ky'}, name='nhat_ky_tai_khoan'),
     path('quan-tri/tai-khoan/tao/', views.TaoTaiKhoanView.as_view(), name='tao_tai_khoan'),
