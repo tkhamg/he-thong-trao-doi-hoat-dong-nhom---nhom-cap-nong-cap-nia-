@@ -202,7 +202,7 @@
 </head>
 <body>
 
-{% with role=request.current_user.vaiTro|default:request.session.user_role|default:"" %}
+{% with role=request.current_user.vaiTro|default:"" %}
 <div class="app-wrapper">
 
     {% if request.current_user or request.session.ma_phien %}
@@ -316,7 +316,7 @@
                     </div>
                     <div class="text-truncate">
                         <div class="fw-semibold small text-dark text-truncate">
-                            {{ request.current_user.hoTen|default:request.session.user_name|default:"Người dùng" }}
+                            {{ request.current_user.hoTen|default:"Người dùng" }}
                         </div>
                         {% if role == 'quan_tri_vien' or '/quan-tri/' in request.path %}
                             <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" style="font-size: 0.68rem;">Quản trị viên</span>

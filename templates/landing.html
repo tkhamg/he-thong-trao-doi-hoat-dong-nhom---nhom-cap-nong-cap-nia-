@@ -270,6 +270,11 @@
       <div class="d-flex align-items-center gap-2">
         {% if current_user %}
           <a href="{{ profile_url }}" class="btn btn-outline-clean">Hồ sơ của tôi</a>
+          {% if current_user.vaiTro == 'giang_vien' %}
+          <a href="{% url 'courses:giang_vien_ds_lop' %}" class="btn btn-outline-clean">Lớp học phần</a>
+          {% elif current_user.vaiTro == 'sinh_vien' %}
+          <a href="{% url 'courses:sinh_vien_tham_gia' %}" class="btn btn-outline-clean">Lớp học phần</a>
+          {% endif %}
           <form method="post" action="{% url 'accounts:logout' %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-primary-soft">Đăng xuất</button>
@@ -300,7 +305,9 @@
             </p>
             <div class="d-flex flex-wrap gap-2">
               {% if current_user %}
-                <a href="{{ profile_url }}" class="btn btn-primary-soft">Mở hồ sơ của tôi</a>
+                <a href="{% if current_user.vaiTro == 'giang_vien' %}{% url 'courses:giang_vien_ds_lop' %}{% elif current_user.vaiTro == 'sinh_vien' %}{% url 'courses:sinh_vien_tham_gia' %}{% else %}{{ profile_url }}{% endif %}" class="btn btn-primary-soft">
+                  {% if current_user.vaiTro == 'giang_vien' or current_user.vaiTro == 'sinh_vien' %}Mở lớp học phần{% else %}Mở trang quản trị{% endif %}
+                </a>
               {% else %}
                 <a href="{% url 'accounts:register' %}" class="btn btn-primary-soft">Đăng ký tài khoản miễn phí</a>
                 <a href="{% url 'accounts:login' %}" class="btn btn-outline-clean">
@@ -390,8 +397,8 @@
           <h2 class="h5 fw-bold mb-1">Sẵn sàng đưa việc nhóm vào nề nếp?</h2>
         </div>
         <div class="d-flex flex-wrap gap-2">
-          <a href="{% if current_user %}{{ profile_url }}{% else %}{% url 'accounts:login' %}{% endif %}" class="btn btn-primary-soft">
-            {% if current_user %}Mở hồ sơ{% else %}Bắt đầu{% endif %}
+          <a href="{% if current_user.vaiTro == 'giang_vien' %}{% url 'courses:giang_vien_ds_lop' %}{% elif current_user.vaiTro == 'sinh_vien' %}{% url 'courses:sinh_vien_tham_gia' %}{% elif current_user %}{{ profile_url }}{% else %}{% url 'accounts:login' %}{% endif %}" class="btn btn-primary-soft">
+            {% if current_user.vaiTro == 'giang_vien' or current_user.vaiTro == 'sinh_vien' %}Mở lớp học phần{% elif current_user %}Mở trang quản trị{% else %}Bắt đầu{% endif %}
           </a>
         </div>
       </div>
