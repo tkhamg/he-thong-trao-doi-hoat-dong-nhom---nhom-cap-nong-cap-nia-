@@ -120,14 +120,25 @@ def _tinh_dong_gop_thanh_vien(nhom):
     return ket_qua
 
 
-def _trich_xuat_minh_chung(nv):
-    """Lấy danh sách link và tệp minh chứng đã nộp từ lịch sử nhiệm vụ."""
+def _trich_xuat_minh_chung(nv, nguoi_dung_id=None):
+    """Lấy danh sách link và tệp minh chứng chưa bị thu hồi từ lịch sử nhiệm vụ."""
+    tat_ca_ls = list(nv.lichsunhiemvu_set.all())
+    da_thu_hoi_ids = {
+        ls.duLieuMoi.get('maLichSuBiThuHoi')
+        for ls in tat_ca_ls
+        if isinstance(ls.duLieuMoi, dict) and ls.duLieuMoi.get('hanhDong') == 'thu_hoi_minh_chung'
+    }
+
     ds_minh_chung = []
-    for ls in nv.lichsunhiemvu_set.all():
+    for ls in tat_ca_ls:
+        if ls.maLichSu in da_thu_hoi_ids:
+            continue
         dl = ls.duLieuMoi or {}
         if isinstance(dl, dict) and (dl.get('linkMinhChung') or dl.get('fileUrl')):
             ds_minh_chung.append({
+                'maLichSu': ls.maLichSu,
                 'nguoiNop': ls.nguoiThucHien.hoTen if ls.nguoiThucHien else 'Thành viên',
+                'coTheThuHoi': bool(nguoi_dung_id and ls.nguoiThucHien_id == nguoi_dung_id),
                 'thoiDiem': timezone.localtime(ls.thoiDiem).strftime('%d/%m/%Y %H:%M'),
                 'link': dl.get('linkMinhChung', ''),
                 'fileName': dl.get('fileName', ''),
@@ -300,7 +311,7 @@ def kanban_board(request, ma_nhom):
             nv.duocGiaoChoToi = bool(sv_hien_tai_id and any(sv.pk == sv_hien_tai_id for sv in ds_pc))
             nv.doGiangVienGiao = bool(nv.nguoiTao and nv.nguoiTao.vaiTro in ('giang_vien', 'quan_tri_vien'))
             nv.quaHan = bool(nv.hanHoanThanh and nv.hanHoanThanh < now and nv.tienDo < 100)
-            nv.dsMinhChung = _trich_xuat_minh_chung(nv)
+            nv.dsMinhChung = _trich_xuat_minh_chung(nv, nguoi_dung.pk)
             nv.daCoMinhChung = len(nv.dsMinhChung) > 0
             ds_nv_tong_hop.append(nv)
 
@@ -634,11 +645,8 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
         if link_minh_chung:
             thay_doi['linkMinhChung'] = link_minh_chung
 
-        # Kiểm tra thẻ đã có minh chứng trước đó hoặc vừa nộp lần này chưa
-        da_co_minh_chung_cu = any(
-            isinstance(ls.duLieuMoi, dict) and (ls.duLieuMoi.get('linkMinhChung') or ls.duLieuMoi.get('fileUrl'))
-            for ls in LichSuNhiemVu.objects.filter(maNhiemVu=nv)
-        )
+        # Kiểm tra thẻ đã có minh chứng hợp lệ trước đó hoặc vừa nộp lần này chưa
+        da_co_minh_chung_cu = len(_trich_xuat_minh_chung(nv)) > 0
         hop_le_minh_chung = da_co_minh_chung_cu or bool(link_minh_chung or tep_minh_chung)
 
         # 1. Cập nhật tiêu đề & mô tả cho đầu việc nhóm do sinh viên tạo
@@ -668,7 +676,7 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
             if 'hoàn thành' in ten_cot_lower and not hop_le_minh_chung:
                 transaction.set_rollback(True)
                 return JsonResponse(
-                    {'ok': False, 'error': 'Vui lòng mở "Cập nhật tiến độ" để nộp tệp sản phẩm hoặc dán link bài làm trước khi chuyển sang Hoàn thành.'},
+                    {'ok': False, 'error': 'Vui lòng mở "Nộp bài & Tiến độ" để nộp tệp sản phẩm hoặc dán link bài làm trước khi chuyển sang Hoàn thành.'},
                     status=400
                 )
 
@@ -748,6 +756,83 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
         'phienBan': nv.phienBan,
         'tienDoNhom': _tinh_tien_do_nhom(nhom),
     })
+
+
+@require_POST
+def thu_hoi_minh_chung(request, ma_nhom, ma_nv, ma_ls):
+    """Sinh viên thu hồi (gỡ bỏ) minh chứng nộp nhầm của chính mình."""
+    nguoi_dung = _lay_nguoi_thao_tac(request)
+    if not nguoi_dung:
+        return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
+
+    nhom = get_object_or_404(NhomHocTap, maNhom=ma_nhom)
+    if nhom.luuTru:
+        return JsonResponse({'ok': False, 'error': 'Nhóm đã lưu trữ, không thể thu hồi minh chứng.'}, status=400)
+
+    if not _la_sinh_vien_trong_nhom(nguoi_dung, nhom):
+        return JsonResponse({'ok': False, 'error': 'Chỉ sinh viên trong nhóm mới có quyền thực hiện.'}, status=403)
+
+    with transaction.atomic():
+        nv = get_object_or_404(NhiemVu.objects.select_for_update(), maNhiemVu=ma_nv, maNhom=nhom)
+        ls_goc = get_object_or_404(LichSuNhiemVu, maLichSu=ma_ls, maNhiemVu=nv)
+
+        if ls_goc.nguoiThucHien_id != nguoi_dung.pk:
+            return JsonResponse({'ok': False, 'error': 'Bạn chỉ có thể gỡ minh chứng do chính mình nộp.'}, status=403)
+
+        dl_goc = ls_goc.duLieuMoi or {}
+        if not isinstance(dl_goc, dict) or not (dl_goc.get('linkMinhChung') or dl_goc.get('fileUrl')):
+            return JsonResponse({'ok': False, 'error': 'Bản ghi này không chứa minh chứng hợp lệ.'}, status=400)
+
+        da_thu_hoi = LichSuNhiemVu.objects.filter(
+            maNhiemVu=nv,
+            duLieuMoi__hanhDong='thu_hoi_minh_chung',
+            duLieuMoi__maLichSuBiThuHoi=ma_ls
+        ).exists()
+        if da_thu_hoi:
+            return JsonResponse({'ok': False, 'error': 'Minh chứng này đã được gỡ trước đó.'}, status=400)
+
+        # Xóa tệp vật lý trong thư mục media nếu có
+        file_url = dl_goc.get('fileUrl', '')
+        if file_url:
+            media_prefix = settings.MEDIA_URL if settings.MEDIA_URL.startswith('/') else f'/{settings.MEDIA_URL}'
+            rel_path = file_url[len(media_prefix):].lstrip('/') if file_url.startswith(media_prefix) else ''
+            if rel_path:
+                abs_path = os.path.normpath(os.path.join(settings.MEDIA_ROOT, rel_path))
+                if abs_path.startswith(os.path.abspath(settings.MEDIA_ROOT)) and os.path.isfile(abs_path):
+                    try:
+                        os.remove(abs_path)
+                    except OSError:
+                        pass
+
+        LichSuNhiemVu.objects.create(
+            maNhiemVu=nv,
+            nguoiThucHien=nguoi_dung,
+            duLieuCu={'maLichSu': ma_ls, 'fileName': dl_goc.get('fileName'), 'linkMinhChung': dl_goc.get('linkMinhChung')},
+            duLieuMoi={
+                'hanhDong': 'thu_hoi_minh_chung',
+                'maLichSuBiThuHoi': ma_ls,
+                'tenTepDaGo': dl_goc.get('fileName') or dl_goc.get('linkMinhChung') or '',
+            }
+        )
+
+        # Nếu sau khi gỡ không còn minh chứng nào mà thẻ đang 100% -> tự hạ về 90% (Đang làm)
+        con_minh_chung = len(_trich_xuat_minh_chung(nv)) > 0
+        if not con_minh_chung and (nv.tienDo == 100 or 'hoàn thành' in nv.maCot.tenCot.lower()):
+            du_lieu_cu_nv = {'cot': nv.maCot.tenCot, 'tienDo': nv.tienDo}
+            nv.tienDo = 90
+            cot_dl = CotCongViec.objects.filter(maBang=nv.maBang, tenCot__icontains='đang làm').first()
+            if cot_dl:
+                nv.maCot = cot_dl
+            nv.phienBan += 1
+            nv.save(update_fields=['tienDo', 'maCot', 'phienBan'])
+            LichSuNhiemVu.objects.create(
+                maNhiemVu=nv,
+                nguoiThucHien=nguoi_dung,
+                duLieuCu=du_lieu_cu_nv,
+                duLieuMoi={'tienDo': 90, 'cot': nv.maCot.tenCot, 'lyDo': 'Tự động hạ tiến độ do gỡ hết minh chứng'}
+            )
+
+    return JsonResponse({'ok': True, 'tienDoNhom': _tinh_tien_do_nhom(nhom)})
 
 
 @require_POST
