@@ -193,25 +193,20 @@ class ThamGiaLop(models.Model):
 
 
 class NhomHocTap(models.Model):
-    SO_THANH_VIEN_CHOICES = tuple((size, str(size)) for size in range(2, 11))
-
     maNhom = models.BigAutoField(primary_key=True)
     maLopHocPhan = models.ForeignKey(LopHocPhan, on_delete=models.RESTRICT, db_column='maLopHocPhan')
     tenNhom = models.CharField(max_length=120)
+    soThanhVienToiDa = models.PositiveSmallIntegerField(default=6)
     luuTru = models.BooleanField(default=False)
-    soThanhVienToiDa = models.PositiveSmallIntegerField(
-        choices=SO_THANH_VIEN_CHOICES,
-        default=5,
-    )
 
     class Meta:
         db_table = 'nhomhoctap'
         unique_together = (('maNhom', 'maLopHocPhan'), ('maLopHocPhan', 'tenNhom'))
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(soThanhVienToiDa__gte=2, soThanhVienToiDa__lte=10),
-                name='chk_nhom_soluong_2_10',
-            ),
+                condition=Q(soThanhVienToiDa__gte=2) & Q(soThanhVienToiDa__lte=15),
+                name='chk_nhom_sothanhvientoida'
+            )
         ]
 
 
@@ -225,12 +220,6 @@ class ThanhVienNhom(models.Model):
     class Meta:
         db_table = 'thanhviennhom'
         unique_together = (('maNhom', 'maSinhVien'),)
-        constraints = [
-            models.UniqueConstraint(
-                fields=('maLopHocPhan', 'maSinhVien'),
-                name='uniq_tvnhom_lop_sinhvien',
-            ),
-        ]
 
 
 # ==========================================
