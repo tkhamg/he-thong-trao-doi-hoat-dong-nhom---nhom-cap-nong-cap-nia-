@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Thảo luận & Tài liệu - EDUGroup{% endblock %}
+
+{% block extra_css %}
+<style>
+    .teams-section-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+        font-size: 0.95rem;
+        color: #1e293b;
+        background: none;
+        border: none;
+        padding: 4px 0;
+        cursor: pointer;
+    }
+    .teams-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 18px;
+        transition: all 0.2s ease;
+        text-decoration: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: 100%;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .teams-card:hover {
+        border-color: #6366f1;
+        box-shadow: 0 8px 20px rgba(99, 102, 241, 0.12);
+        transform: translateY(-2px);
+    }
+    .teams-avatar {
+        width: 54px;
+        height: 54px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 1.15rem;
+        color: #ffffff;
+        flex-shrink: 0;
+        letter-spacing: 0.5px;
+    }
+    .avatar-pink { background: linear-gradient(135deg, #ec4899, #db2777); }
+    .avatar-blue { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+    .avatar-purple { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+    .avatar-teal { background: linear-gradient(135deg, #0d9488, #0f766e); }
+
+    .teams-quick-actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid #f1f5f9;
+        color: #64748b;
+        font-size: 0.95rem;
+    }
+    .teams-quick-actions span:hover {
+        color: #4f46e5;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-dark mb-1" style="font-size: 1.65rem;">Nhóm &amp; Lớp học</h2>
+            <p class="text-muted mb-0" style="font-size: 0.9rem;">
+                Không gian trao đổi bài đăng và kho tài liệu chia sẻ theo lớp học phần và nhóm học tập
+            </p>
+        </div>
+    </div>
+
+    {% if not ds_nhom and not ds_lop %}
+        <div class="card border-0 shadow-sm" style="border-radius: 16px; background-color: #ffffff;">
+            <div class="card-body text-center py-5 px-4" style="min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                <div class="mb-3" style="width: 54px; height: 54px; border-radius: 14px; background-color: #f3e8ff; color: #7e22ce; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                    <i class="bi bi-chat-square-text-fill"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-2" style="font-size: 1.15rem;">
+                    Chưa có tài liệu học tập nào
+                </h5>
+                <p class="text-muted mb-0" style="font-size: 0.92rem;">
+                    Bạn chưa có tài liệu học tập nào hoặc chưa tham gia nhóm học tập trong học kỳ này.
+                </p>
+            </div>
+        </div>
+    {% else %}
+        <!-- MỤC 1: LỚP HỌC (Giống hàng trên của Teams) -->
+        {% if ds_lop %}
+        <div class="mb-4">
+            <button class="teams-section-toggle mb-3" type="button" data-bs-toggle="collapse" data-bs-target="#sectionLopHoc" aria-expanded="true">
+                <i class="bi bi-chevron-down small"></i>
+                <span>Lớp học ({{ ds_lop|length }})</span>
+            </button>
+
+            <div class="collapse show" id="sectionLopHoc">
+                <div class="row g-3">
+                    {% for lop in ds_lop %}
+                    <div class="col-md-6 col-lg-4">
+                        <a href="{% url 'collaboration:room' 'LOP_HOC_PHAN' lop.maLopHocPhan %}" class="teams-card">
+                            <div class="d-flex align-items-center justify-content-between gap-3">
+                                <div class="d-flex align-items-center gap-3 overflow-hidden">
+                                    <div class="teams-avatar {% cycle 'avatar-pink' 'avatar-blue' 'avatar-teal' %}">
+                                        {{ lop.tenLopHocPhan|slice:":2"|upper }}
+                                    </div>
+                                    <div class="overflow-hidden">
+                                        <div class="fw-bold text-dark text-truncate" style="font-size: 0.98rem;">
+                                            {{ lop.tenLopHocPhan }}
+                                        </div>
+                                        <div class="text-muted small text-truncate">
+                                            {{ lop.kyHieuLop }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <i class="bi bi-three-dots text-muted"></i>
+                            </div>
+
+                            <div class="teams-quick-actions">
+                                <span title="Bài đăng thảo luận"><i class="bi bi-chat-square-text"></i></span>
+                                <span title="Tài liệu lớp học"><i class="bi bi-folder2-open"></i></span>
+                                <span title="Bảng công việc"><i class="bi bi-kanban"></i></span>
+                            </div>
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- MỤC 2: NHÓM HỌC TẬP (Giống hàng dưới của Teams) -->
+        {% if ds_nhom %}
+        <div class="mb-3">
+            <button class="teams-section-toggle mb-3" type="button" data-bs-toggle="collapse" data-bs-target="#sectionNhomHocTap" aria-expanded="true">
+                <i class="bi bi-chevron-down small"></i>
+                <span>Nhóm ({{ ds_nhom|length }})</span>
+            </button>
+
+            <div class="collapse show" id="sectionNhomHocTap">
+                <div class="row g-3">
+                    {% for nhom in ds_nhom %}
+                    <div class="col-md-6 col-lg-4">
+                        <a href="{% url 'collaboration:room' 'NHOM_HOC_TAP' nhom.maNhom %}" class="teams-card">
+                            <div class="d-flex align-items-center justify-content-between gap-3">
+                                <div class="d-flex align-items-center gap-3 overflow-hidden">
+                                    <div class="teams-avatar avatar-purple">
+                                        {{ nhom.tenNhom|slice:":2"|upper }}
+                                    </div>
+                                    <div class="overflow-hidden">
+                                        <div class="fw-bold text-dark text-truncate" style="font-size: 0.98rem;">
+                                            {{ nhom.tenNhom }}
+                                        </div>
+                                        <div class="text-muted small text-truncate">
+                                            {{ nhom.maLopHocPhan.tenLopHocPhan }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <i class="bi bi-three-dots text-muted"></i>
+                            </div>
+
+                            <div class="teams-quick-actions">
+                                <span title="Thảo luận nhóm"><i class="bi bi-chat-square-text"></i></span>
+                                <span title="Tài liệu nhóm"><i class="bi bi-folder2-open"></i></span>
+                            </div>
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

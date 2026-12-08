@@ -579,6 +579,11 @@ class CourseOperationsTests(TestCase):
             maLopHocPhan=self.course_two,
             tenNhom='Nhóm lớp hai',
         )
+        ThanhVienNhom.objects.create(
+            maNhom=group_one,
+            maLopHocPhan=self.course_one,
+            maSinhVien=self.student_profile,
+        )
         self.login_as(self.teacher)
 
         response = self.client.get(reverse('class_ops:danh_gia_tong_quan'))
@@ -606,6 +611,9 @@ class CourseOperationsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['nhom'], group_one)
+        self.assertContains(response, 'Minh chứng đã nộp (0)')
+        self.assertContains(response, 'Nhiệm vụ được giao (0)')
+        self.assertContains(response, 'name="diem"')
 
     def test_student_only_sees_their_group_in_an_approved_course(self):
         ThamGiaLop.objects.create(
@@ -670,7 +678,7 @@ class CourseOperationsTests(TestCase):
         )
         self.assertContains(response, group_mine.tenNhom)
         self.assertNotContains(response, self.other_student.hoTen)
-        self.assertContains(response, 'Đang xem đánh giá cá nhân của bạn')
+        self.assertContains(response, 'Đánh giá cá nhân của bạn')
         self.assertNotContains(response, '2. Chọn nhóm học tập')
 
         response = self.client.get(
