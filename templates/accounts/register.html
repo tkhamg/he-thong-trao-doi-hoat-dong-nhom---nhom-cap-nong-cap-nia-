@@ -27,11 +27,11 @@
                             <input type="hidden" name="vai_tro" value="sinh_vien">
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Mã sinh viên *</label>
-                                <input type="text" id="sv-ma-dinh-danh" name="ma_dinh_danh" class="form-control"
+                                <input type="text" name="ma_dinh_danh" class="form-control"
                                        inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10"
                                        autocomplete="off" placeholder="Nhập mã sinh viên"
                                        title="Mã sinh viên phải gồm đúng 10 chữ số"
-                                       oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10); document.getElementById('sv-email').value = this.value ? this.value + '@ued.udn.vn' : '';"
+                                       oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10);"
                                        required>
                             </div>
                             <div class="mb-3">
@@ -40,10 +40,10 @@
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Email sinh viên *</label>
-                                <input type="email" id="sv-email" name="email" class="form-control bg-light" maxlength="254" autocomplete="email"
+                                <input type="email" name="email" class="form-control" maxlength="254" autocomplete="email"
                                        pattern="^[0-9]{10}@ued\.udn\.vn$"
                                        title="Email sinh viên phải có dạng <Mã sinh viên>@ued.udn.vn (ví dụ: 1122334455@ued.udn.vn)"
-                                       readonly required>
+                                       required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold small">Mật khẩu *</label>
