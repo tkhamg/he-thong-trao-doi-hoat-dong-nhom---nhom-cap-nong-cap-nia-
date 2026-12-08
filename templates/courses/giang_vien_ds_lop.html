@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Lớp học phần của tôi | EDUGroup{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Lớp học phần của tôi</h1>
+      <p class="text-muted mb-0">Các lớp do bạn phụ trách.</p>
+    </div>
+    <a href="{% url 'courses:tao_lop' %}" class="btn btn-primary">
+      <i class="bi bi-plus-circle me-1"></i> Tạo lớp học phần
+    </a>
+  </div>
+
+  <form method="get" class="card card-body border-0 shadow-sm rounded-4 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-6">
+        <label for="q" class="form-label">Tìm lớp</label>
+        <input id="q" name="q" value="{{ tu_khoa }}" class="form-control" placeholder="Mã hoặc tên lớp">
+      </div>
+      <div class="col-md-4">
+        <label for="hoc_ky" class="form-label">Học kỳ</label>
+        <select id="hoc_ky" name="hoc_ky" class="form-select">
+          <option value="">Tất cả học kỳ</option>
+          {% for hoc_ky in ds_hoc_ky %}
+            <option value="{{ hoc_ky.pk }}" {% if hoc_ky_da_chon == hoc_ky.pk|stringformat:"s" %}selected{% endif %}>
+              {{ hoc_ky.tenHocKy }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-grid">
+        <button class="btn btn-outline-primary" type="submit">Lọc</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="row g-3">
+    {% for lop in page_obj %}
+      <div class="col-xl-6">
+        <article class="card h-100 border-0 shadow-sm rounded-4">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-start gap-3">
+              <div>
+                <span class="badge text-bg-light border mb-2">{{ lop.kyHieuLop }}</span>
+                <h2 class="h5 fw-bold mb-1">{{ lop.tenLopHocPhan }}</h2>
+                <div class="text-muted small">{{ lop.maHocKy.tenHocKy }}</div>
+              </div>
+              {% if lop.dongLop %}
+                <span class="badge text-bg-secondary">Đã đóng</span>
+              {% else %}
+                <span class="badge text-bg-success">Đang mở</span>
+              {% endif %}
+            </div>
+            <hr>
+            <div class="d-flex flex-wrap gap-2">
+              <a href="{% url 'courses:duyet_yeu_cau' lop.maLopHocPhan %}" class="btn btn-primary btn-sm">
+                <i class="bi bi-person-check me-1"></i> Mở lớp và yêu cầu
+              </a>
+              <button type="button" class="btn btn-outline-secondary btn-sm copy-code-btn" data-code="{{ lop.maThamGiaBam }}">
+                <i class="bi bi-copy me-1"></i><span>Sao chép mã tham gia</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="card border-0 shadow-sm rounded-4">
+          <div class="card-body text-center py-5">
+            <i class="bi bi-journal-plus fs-1 text-primary"></i>
+            <h2 class="h5 fw-bold mt-3">Chưa có lớp học phần</h2>
+            <p class="text-muted">Tạo lớp đầu tiên để sinh viên có thể gửi yêu cầu tham gia.</p>
+            <a href="{% url 'courses:tao_lop' %}" class="btn btn-primary">Tạo lớp học phần</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if page_obj.has_other_pages %}
+    <nav class="mt-4" aria-label="Phân trang danh sách lớp">
+      <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+          <li class="page-item"><a class="page-link" href="?q={{ tu_khoa|urlencode }}&hoc_ky={{ hoc_ky_da_chon }}&page={{ page_obj.previous_page_number }}">Trước</a></li>
+        {% endif %}
+        <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+        {% if page_obj.has_next %}
+          <li class="page-item"><a class="page-link" href="?q={{ tu_khoa|urlencode }}&hoc_ky={{ hoc_ky_da_chon }}&page={{ page_obj.next_page_number }}">Sau</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.copy-code-btn').forEach(function (button) {
+  button.addEventListener('click', function () {
+    copyJoinCode(button.dataset.code, button);
+  });
+});
+
+function copyJoinCode(code, button) {
+  function showCopied() {
+    var label = button.querySelector('span');
+    label.textContent = 'Đã sao chép';
+    button.classList.remove('btn-outline-secondary');
+    button.classList.add('btn-success');
+    setTimeout(function () {
+      label.textContent = 'Sao chép mã tham gia';
+      button.classList.remove('btn-success');
+      button.classList.add('btn-outline-secondary');
+    }, 2000);
+  }
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(code).then(showCopied).catch(function () {
+      fallbackCopy(code, showCopied);
+    });
+  } else {
+    fallbackCopy(code, showCopied);
+  }
+}
+
+function fallbackCopy(code, callback) {
+  var input = document.createElement('textarea');
+  input.value = code;
+  input.style.position = 'fixed';
+  input.style.opacity = '0';
+  document.body.appendChild(input);
+  input.select();
+  if (document.execCommand('copy')) callback();
+  document.body.removeChild(input);
+}
+</script>
+{% endblock %}

@@ -13,7 +13,7 @@ from core.models import (
 
 
 # ==============================================================================
-# CÁC HÀM KIỂM TRA XÁC THỰC & PHÂN QUYỀN NỘI BỘ
+# CÁC HÀM KIỂM TRA XÁC THỰC, PHÂN QUYỀN & TÍNH TOÁN ĐÓNG GÓP NỘI BỘ
 # ==============================================================================
 
 def _lay_nguoi_thao_tac(request):
@@ -67,6 +67,48 @@ def _tinh_tien_do_nhom(nhom):
     """MOD-04-11: Tính trung bình cộng tiến độ các nhiệm vụ trong nhóm."""
     tb = NhiemVu.objects.filter(maNhom=nhom).aggregate(tb=Avg('tienDo'))['tb']
     return round(tb or 0, 1)
+
+
+def _tinh_dong_gop_thanh_vien(nhom):
+    """Tự động tính tỷ lệ % đóng góp của từng thành viên dựa trên tiến độ công việc được giao."""
+    ds_tv = ThanhVienNhom.objects.filter(
+        maNhom=nhom, trangThaiLop='da_duyet'
+    ).select_related('maSinhVien__maTaiKhoan')
+
+    ds_nv = NhiemVu.objects.filter(maNhom=nhom).prefetch_related('phancongnhiemvu_set')
+
+    diem_sv = {tv.maSinhVien_id: 0.0 for tv in ds_tv}
+    so_viec_sv = {tv.maSinhVien_id: 0 for tv in ds_tv}
+    hoan_thanh_sv = {tv.maSinhVien_id: 0 for tv in ds_tv}
+
+    for nv in ds_nv:
+        ds_pc = list(nv.phancongnhiemvu_set.all())
+        if not ds_pc:
+            continue
+        # Chia đều điểm tiến độ của thẻ cho các thành viên cùng thực hiện thẻ đó
+        diem_moi_nguoi = nv.tienDo / len(ds_pc)
+        for pc in ds_pc:
+            sv_id = pc.maSinhVien_id
+            if sv_id in diem_sv:
+                diem_sv[sv_id] += diem_moi_nguoi
+                so_viec_sv[sv_id] += 1
+                if nv.tienDo == 100:
+                    hoan_thanh_sv[sv_id] += 1
+
+    tong_diem_nhom = sum(diem_sv.values())
+    ket_qua = []
+    for tv in ds_tv:
+        sv_id = tv.maSinhVien_id
+        ty_le = round((diem_sv[sv_id] / tong_diem_nhom) * 100, 1) if tong_diem_nhom > 0 else 0.0
+        ket_qua.append({
+            'sinh_vien': tv.maSinhVien,
+            'so_viec': so_viec_sv[sv_id],
+            'hoan_thanh': hoan_thanh_sv[sv_id],
+            'ty_le_dong_gop': ty_le,
+        })
+
+    ket_qua.sort(key=lambda x: x['ty_le_dong_gop'], reverse=True)
+    return ket_qua
 
 
 def _dam_bao_bang_va_cot_mac_dinh(nhom):
@@ -173,7 +215,7 @@ def tien_do_nhom_giang_vien(request, ma_lop):
 
 
 def kanban_board(request, ma_nhom):
-    """MOD-04-04 & MOD-04-11: Xem bảng Kanban, hỗ trợ lọc theo người phụ trách hoặc nhiệm vụ của tôi."""
+    """MOD-04-04 & MOD-04-11: Xem bảng Kanban, thống kê % đóng góp thành viên và lọc nhiệm vụ."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         messages.warning(request, "Vui lòng đăng nhập để truy cập bảng Kanban.")
@@ -185,14 +227,15 @@ def kanban_board(request, ma_nhom):
         return redirect('kanban:danh_sach')
 
     la_gv = _la_giang_vien_phu_trach(nguoi_dung, nhom)
+    la_sv_nhom = _la_sinh_vien_trong_nhom(nguoi_dung, nhom)
+
     bang = BangCongViec.objects.filter(maNhom=nhom).first()
-    if not bang and la_gv and not nhom.luuTru:
+    if not bang and (la_gv or la_sv_nhom) and not nhom.luuTru:
         bang = _dam_bao_bang_va_cot_mac_dinh(nhom)
 
     cac_cot = CotCongViec.objects.filter(maBang=bang).order_by('thuTu') if bang else CotCongViec.objects.none()
     thanh_vien = ThanhVienNhom.objects.filter(maNhom=nhom).select_related('maSinhVien__maTaiKhoan')
 
-    # Bộ lọc trên giao diện (MOD-04-04 & MOD-04-11)
     loc_sv = request.GET.get('phu_trach', '').strip()
     chi_cua_toi = request.GET.get('cua_toi') == '1'
     tu_khoa = request.GET.get('q', '').strip()
@@ -208,7 +251,7 @@ def kanban_board(request, ma_nhom):
     now = timezone.now()
 
     for cot in cac_cot:
-        nv_qs = NhiemVu.objects.filter(maCot=cot).prefetch_related(
+        nv_qs = NhiemVu.objects.filter(maCot=cot).select_related('nguoiTao').prefetch_related(
             'phancongnhiemvu_set__maSinhVien__maTaiKhoan'
         ).order_by('maNhiemVu')
 
@@ -223,8 +266,9 @@ def kanban_board(request, ma_nhom):
         for nv in ds_nv:
             ds_pc = [pc.maSinhVien for pc in nv.phancongnhiemvu_set.all()]
             nv.danhSachPhuTrach = ds_pc
-            nv.nguoiPhuTrach = ds_pc[0] if ds_pc else None  # Giữ tương thích template cũ
+            nv.nguoiPhuTrach = ds_pc[0] if ds_pc else None
             nv.duocGiaoChoToi = bool(sv_hien_tai_id and any(sv.pk == sv_hien_tai_id for sv in ds_pc))
+            nv.doGiangVienGiao = bool(nv.nguoiTao and nv.nguoiTao.vaiTro in ('giang_vien', 'quan_tri_vien'))
             nv.quaHan = bool(nv.hanHoanThanh and nv.hanHoanThanh < now and nv.tienDo < 100)
             ds_nv_tong_hop.append(nv)
 
@@ -245,7 +289,9 @@ def kanban_board(request, ma_nhom):
         'cac_cot': cac_cot,
         'thanh_vien': thanh_vien,
         'la_giang_vien': la_gv,
+        'la_sv_nhom': la_sv_nhom,
         'tien_do_nhom': _tinh_tien_do_nhom(nhom),
+        'dong_gop_thanh_vien': _tinh_dong_gop_thanh_vien(nhom),
         'tien_do_bo_loc': tien_do_bo_loc,
         'loc_sv': loc_sv,
         'chi_cua_toi': chi_cua_toi,
@@ -276,16 +322,7 @@ def tao_bang_cong_viec(request, ma_nhom):
         maNhom=nhom,
         defaults={'tenBang': ten_bang}
     )
-    if not created:
-        return JsonResponse({
-            'ok': True,
-            'created': False,
-            'maBang': bang.maBang,
-            'tenBang': bang.tenBang,
-            'message': 'Nhóm đã có bảng công việc.'
-        })
-
-    return JsonResponse({'ok': True, 'created': True, 'maBang': bang.maBang, 'tenBang': bang.tenBang})
+    return JsonResponse({'ok': True, 'created': created, 'maBang': bang.maBang, 'tenBang': bang.tenBang})
 
 
 @require_POST
@@ -374,14 +411,21 @@ def doi_ten_cot(request, ma_nhom, ma_cot):
 
 @require_POST
 def tao_nhiem_vu(request, ma_nhom):
-    """MOD-04-05 (+ MOD-04-07 tùy chọn): Giảng viên tạo nhiệm vụ mới trong nhóm."""
+    """
+    MOD-04-05:
+    - Giảng viên tạo nhiệm vụ lớn của lớp/nhóm và phân công thành viên.
+    - Thành viên trong nhóm tự tạo đầu việc chi tiết (nhiệm vụ nhỏ) để ghi nhận phần việc mình làm.
+    """
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
 
     nhom = get_object_or_404(NhomHocTap, maNhom=ma_nhom)
-    if not _la_giang_vien_phu_trach(nguoi_dung, nhom):
-        return JsonResponse({'ok': False, 'error': 'Chỉ giảng viên phụ trách mới được tạo nhiệm vụ.'}, status=403)
+    la_gv = _la_giang_vien_phu_trach(nguoi_dung, nhom)
+    la_sv_nhom = _la_sinh_vien_trong_nhom(nguoi_dung, nhom)
+
+    if not (la_gv or la_sv_nhom):
+        return JsonResponse({'ok': False, 'error': 'Bạn không có quyền tạo nhiệm vụ trong nhóm này.'}, status=403)
     if nhom.luuTru:
         return JsonResponse({'ok': False, 'error': 'Nhóm đã lưu trữ, không thể tạo nhiệm vụ.'}, status=400)
 
@@ -399,8 +443,20 @@ def tao_nhiem_vu(request, ma_nhom):
     if han_hoan_thanh and han_hoan_thanh < now:
         return JsonResponse({'ok': False, 'error': 'Hạn hoàn thành không được trước thời điểm tạo.'}, status=400)
 
-    # Hỗ trợ chọn một hoặc nhiều sinh viên nhận việc (MOD-04-07)
-    ds_ma_sv = [s.strip() for s in request.POST.getlist('nguoi_phu_trach') if s.strip()]
+    # Giảng viên chọn danh sách sinh viên; Sinh viên tự nhận đầu việc do mình tạo
+    if la_gv:
+        ds_ma_sv = list(dict.fromkeys([s.strip() for s in request.POST.getlist('nguoi_phu_trach') if s.strip()]))
+    else:
+        ds_ma_sv = [str(nguoi_dung.hososinhvien.pk)]
+
+    # Tự động đồng bộ tiến độ nếu tạo thẳng vào cột Hoàn thành / Đang làm
+    ten_cot_lower = cot.tenCot.lower()
+    if 'hoàn thành' in ten_cot_lower:
+        tien_do_khoi_tao = 100
+    elif 'đang làm' in ten_cot_lower:
+        tien_do_khoi_tao = 10
+    else:
+        tien_do_khoi_tao = 0
 
     with transaction.atomic():
         nv = NhiemVu.objects.create(
@@ -411,7 +467,7 @@ def tao_nhiem_vu(request, ma_nhom):
             moTa=mo_ta,
             nguoiTao=nguoi_dung,
             hanHoanThanh=han_hoan_thanh,
-            tienDo=0,
+            tienDo=tien_do_khoi_tao,
             phienBan=1,
         )
 
@@ -422,7 +478,7 @@ def tao_nhiem_vu(request, ma_nhom):
                 trangThaiLop='da_duyet'
             ).select_related('maSinhVien')
 
-            if thanh_vien_hop_le.count() != len(set(ds_ma_sv)):
+            if thanh_vien_hop_le.count() != len(ds_ma_sv):
                 transaction.set_rollback(True)
                 return JsonResponse({'ok': False, 'error': 'Có sinh viên không thuộc nhóm học tập này.'}, status=400)
 
@@ -444,7 +500,7 @@ def tao_nhiem_vu(request, ma_nhom):
                 'hanhDong': 'tao_moi',
                 'tieuDe': nv.tieuDe,
                 'cot': cot.tenCot,
-                'tienDo': 0,
+                'tienDo': tien_do_khoi_tao,
                 'hanHoanThanh': nv.hanHoanThanh.isoformat() if nv.hanHoanThanh else None,
             }
         )
@@ -460,9 +516,9 @@ def tao_nhiem_vu(request, ma_nhom):
 @require_POST
 def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
     """
-    MOD-04-06 (Giảng viên sửa toàn diện nhiệm vụ)
-    MOD-04-09 & MOD-04-10 (Sinh viên được phân công chỉ cập nhật tiến độ & thời hạn).
-    Có kiểm tra khóa lạc quan bằng phienBan để chống ghi đè đồng thời.
+    Cập nhật nhiệm vụ (có kiểm tra khóa lạc quan bằng phienBan):
+    - Giảng viên: Sửa toàn bộ thông tin, cột, người phụ trách, tiến độ, thời hạn.
+    - Sinh viên được giao (hoặc người tự tạo đầu việc nhỏ): Chuyển cột trạng thái, cập nhật tiến độ (0-100%) và thời hạn; tự động đồng bộ cột <-> tiến độ.
     """
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
@@ -480,8 +536,8 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
 
     with transaction.atomic():
         nv = get_object_or_404(NhiemVu.objects.select_for_update(), maNhiemVu=ma_nv, maNhom=nhom)
+        la_nhiem_vu_cua_gv = bool(nv.nguoiTao and nv.nguoiTao.vaiTro in ('giang_vien', 'quan_tri_vien'))
 
-        # Kiểm tra sinh viên có được phân công nhiệm vụ này không (MOD-04-09, MOD-04-10)
         if not la_gv:
             duoc_phan_cong = PhanCongNhiemVu.objects.filter(
                 maNhiemVu=nv,
@@ -490,17 +546,15 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
             ).exists()
             if not duoc_phan_cong:
                 return JsonResponse(
-                    {'ok': False, 'error': 'Bạn chỉ được cập nhật nhiệm vụ được phân công cho mình.'},
+                    {'ok': False, 'error': 'Bạn chỉ được cập nhật nhiệm vụ được giao cho mình.'},
                     status=403
                 )
 
-            # Chặn sinh viên tự ý đổi tiêu đề, cột hoặc người phụ trách (FR-09)
-            if request.POST.get('tieu_de') and request.POST.get('tieu_de').strip() != nv.tieuDe:
-                return JsonResponse({'ok': False, 'error': 'Sinh viên không được phép sửa tiêu đề nhiệm vụ.'}, status=403)
-            if request.POST.get('ma_cot') and str(request.POST.get('ma_cot')) != str(nv.maCot_id):
-                return JsonResponse({'ok': False, 'error': 'Sinh viên không được phép chuyển cột Kanban.'}, status=403)
+            # Bảo vệ đề bài gốc do Giảng viên giao: sinh viên không đổi tiêu đề bài gốc hoặc đổi người phụ trách
+            if la_nhiem_vu_cua_gv and request.POST.get('tieu_de') and request.POST.get('tieu_de').strip() != nv.tieuDe:
+                return JsonResponse({'ok': False, 'error': 'Không được sửa tiêu đề nhiệm vụ do giảng viên giao.'}, status=403)
             if 'nguoi_phu_trach' in request.POST:
-                return JsonResponse({'ok': False, 'error': 'Sinh viên không được phép thay đổi người phụ trách.'}, status=403)
+                return JsonResponse({'ok': False, 'error': 'Sinh viên không được phép thay đổi danh sách phân công.'}, status=403)
 
         # Kiểm tra xung đột phiên bản đồng thời (Optimistic Locking)
         phien_ban_gui = request.POST.get('phien_ban', '').strip()
@@ -524,14 +578,8 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
         }
         thay_doi = {}
 
-        # 1. Các trường chỉ Giảng viên được phép sửa (MOD-04-06)
-        if la_gv:
-            ma_cot_moi = request.POST.get('ma_cot')
-            if ma_cot_moi and str(nv.maCot_id) != str(ma_cot_moi):
-                cot_moi = get_object_or_404(CotCongViec, maCot=ma_cot_moi, maBang=nv.maBang)
-                thay_doi['cot'] = cot_moi.tenCot
-                nv.maCot = cot_moi
-
+        # 1. Cập nhật tiêu đề & mô tả (Giảng viên sửa mọi thẻ; Sinh viên sửa thẻ đầu việc nhỏ do mình tạo)
+        if la_gv or not la_nhiem_vu_cua_gv:
             tieu_de_moi = request.POST.get('tieu_de')
             if tieu_de_moi is not None:
                 tieu_de_sach = tieu_de_moi.strip()
@@ -547,31 +595,54 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
                     thay_doi['moTa'] = mo_ta_moi
                     nv.moTa = mo_ta_moi
 
-            if 'nguoi_phu_trach' in request.POST:
-                ds_ma_sv = [s.strip() for s in request.POST.getlist('nguoi_phu_trach') if s.strip()]
-                PhanCongNhiemVu.objects.filter(maNhiemVu=nv).delete()
-                if ds_ma_sv:
-                    thanh_vien_hop_le = ThanhVienNhom.objects.filter(
+        # 2. Chỉ Giảng viên được đổi danh sách người phụ trách
+        if la_gv and 'nguoi_phu_trach' in request.POST:
+            ds_ma_sv = list(dict.fromkeys([s.strip() for s in request.POST.getlist('nguoi_phu_trach') if s.strip()]))
+            PhanCongNhiemVu.objects.filter(maNhiemVu=nv).delete()
+            if ds_ma_sv:
+                thanh_vien_hop_le = ThanhVienNhom.objects.filter(
+                    maNhom=nhom,
+                    maSinhVien_id__in=ds_ma_sv,
+                    trangThaiLop='da_duyet'
+                ).select_related('maSinhVien')
+
+                if thanh_vien_hop_le.count() != len(ds_ma_sv):
+                    transaction.set_rollback(True)
+                    return JsonResponse({'ok': False, 'error': 'Người nhận việc phải là thành viên của nhóm.'}, status=400)
+
+                PhanCongNhiemVu.objects.bulk_create([
+                    PhanCongNhiemVu(
+                        maNhiemVu=nv,
                         maNhom=nhom,
-                        maSinhVien_id__in=ds_ma_sv,
-                        trangThaiLop='da_duyet'
-                    ).select_related('maSinhVien')
+                        maSinhVien=tv.maSinhVien,
+                        nguoiPhanCong=nguoi_dung,
+                    )
+                    for tv in thanh_vien_hop_le
+                ])
 
-                    if thanh_vien_hop_le.count() != len(set(ds_ma_sv)):
-                        transaction.set_rollback(True)
-                        return JsonResponse({'ok': False, 'error': 'Người nhận việc phải là thành viên của nhóm.'}, status=400)
+        # 3. Chuyển cột trạng thái (Cả Giảng viên và Sinh viên được giao đều chuyển được)
+        da_doi_cot = False
+        ma_cot_moi = request.POST.get('ma_cot')
+        if ma_cot_moi and str(nv.maCot_id) != str(ma_cot_moi):
+            cot_moi = get_object_or_404(CotCongViec, maCot=ma_cot_moi, maBang=nv.maBang)
+            thay_doi['cot'] = cot_moi.tenCot
+            nv.maCot = cot_moi
+            da_doi_cot = True
 
-                    PhanCongNhiemVu.objects.bulk_create([
-                        PhanCongNhiemVu(
-                            maNhiemVu=nv,
-                            maNhom=nhom,
-                            maSinhVien=tv.maSinhVien,
-                            nguoiPhanCong=nguoi_dung,
-                        )
-                        for tv in thanh_vien_hop_le
-                    ])
+            # Tự động đồng bộ tiến độ theo cột mới nếu người dùng không gửi kèm tien_do khác
+            if 'tien_do' not in request.POST:
+                ten_cot_lower = cot_moi.tenCot.lower()
+                if 'hoàn thành' in ten_cot_lower and nv.tienDo < 100:
+                    nv.tienDo = 100
+                    thay_doi['tienDo'] = 100
+                elif 'đang làm' in ten_cot_lower and nv.tienDo == 0:
+                    nv.tienDo = 10
+                    thay_doi['tienDo'] = 10
+                elif 'cần làm' in ten_cot_lower and nv.tienDo == 100:
+                    nv.tienDo = 0
+                    thay_doi['tienDo'] = 0
 
-        # 2. Tiến độ hoàn thành 0-100% (MOD-04-06 & MOD-04-09)
+        # 4. Cập nhật tiến độ hoàn thành 0-100%
         if 'tien_do' in request.POST:
             try:
                 td = int(request.POST.get('tien_do'))
@@ -580,10 +651,23 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
                 if td != nv.tienDo:
                     thay_doi['tienDo'] = td
                     nv.tienDo = td
+
+                # Tự động chuyển cột sang Hoàn thành khi đạt 100% (nếu chưa tự chọn cột khác)
+                if not da_doi_cot:
+                    if td == 100:
+                        cot_ht = CotCongViec.objects.filter(maBang=nv.maBang, tenCot__icontains='hoàn thành').first()
+                        if cot_ht and nv.maCot_id != cot_ht.maCot:
+                            nv.maCot = cot_ht
+                            thay_doi['cot'] = cot_ht.tenCot
+                    elif 0 < td < 100 and 'cần làm' in nv.maCot.tenCot.lower():
+                        cot_dl = CotCongViec.objects.filter(maBang=nv.maBang, tenCot__icontains='đang làm').first()
+                        if cot_dl:
+                            nv.maCot = cot_dl
+                            thay_doi['cot'] = cot_dl.tenCot
             except ValueError:
                 return JsonResponse({'ok': False, 'error': 'Giá trị tiến độ không hợp lệ.'}, status=400)
 
-        # 3. Thời hạn hoàn thành (MOD-04-06 & MOD-04-10)
+        # 5. Thời hạn hoàn thành
         if 'han_hoan_thanh' in request.POST:
             han_str = request.POST.get('han_hoan_thanh', '').strip()
             dt = _parse_han_hoan_thanh(han_str) if han_str else None
@@ -625,7 +709,7 @@ def phan_cong_nhiem_vu(request, ma_nhom, ma_nv):
         return JsonResponse({'ok': False, 'error': 'Nhóm đã lưu trữ.'}, status=400)
 
     nv = get_object_or_404(NhiemVu, maNhiemVu=ma_nv, maNhom=nhom)
-    ds_ma_sv = [s.strip() for s in request.POST.getlist('ma_sinh_vien') if s.strip()]
+    ds_ma_sv = list(dict.fromkeys([s.strip() for s in request.POST.getlist('ma_sinh_vien') if s.strip()]))
     if not ds_ma_sv:
         return JsonResponse({'ok': False, 'error': 'Vui lòng chọn ít nhất một sinh viên.'}, status=400)
 
@@ -636,7 +720,7 @@ def phan_cong_nhiem_vu(request, ma_nhom, ma_nv):
             trangThaiLop='da_duyet'
         ).select_related('maSinhVien')
 
-        if thanh_vien_hop_le.count() != len(set(ds_ma_sv)):
+        if thanh_vien_hop_le.count() != len(ds_ma_sv):
             return JsonResponse({'ok': False, 'error': 'Có sinh viên không thuộc nhóm học tập này.'}, status=400)
 
         for tv in thanh_vien_hop_le:
@@ -675,7 +759,6 @@ def thu_hoi_phan_cong(request, ma_nhom, ma_nv):
             maSinhVien_id=ma_sv
         ).delete()
 
-        # Nếu có chỉ định người thay thế trong cùng thao tác (MOD-04-08)
         ma_sv_thay_the = request.POST.get('ma_sinh_vien_thay_the', '').strip()
         if ma_sv_thay_the:
             tv_moi = ThanhVienNhom.objects.filter(
@@ -725,18 +808,22 @@ def lich_su_nhiem_vu(request, ma_nhom, ma_nv):
 
 @require_POST
 def xoa_nhiem_vu(request, ma_nhom, ma_nv):
-    """Giảng viên phụ trách xóa nhiệm vụ (chỉ cho phép nếu chưa phát sinh phân công hoặc dữ liệu cần giữ)."""
+    """Giảng viên xóa nhiệm vụ bất kỳ; Sinh viên chỉ được xóa đầu việc nhỏ do chính mình tạo."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
 
     nhom = get_object_or_404(NhomHocTap, maNhom=ma_nhom)
-    if not _la_giang_vien_phu_trach(nguoi_dung, nhom):
-        return JsonResponse({'ok': False, 'error': 'Chỉ giảng viên phụ trách mới được xóa nhiệm vụ.'}, status=403)
     if nhom.luuTru:
         return JsonResponse({'ok': False, 'error': 'Nhóm đã lưu trữ, không thể xóa dữ liệu.'}, status=400)
 
     nv = get_object_or_404(NhiemVu, maNhiemVu=ma_nv, maNhom=nhom)
+    la_gv = _la_giang_vien_phu_trach(nguoi_dung, nhom)
+    la_chu_the_nho = (nv.nguoiTao_id == nguoi_dung.pk and nguoi_dung.vaiTro == 'sinh_vien')
+
+    if not (la_gv or la_chu_the_nho):
+        return JsonResponse({'ok': False, 'error': 'Bạn không có quyền xóa nhiệm vụ này.'}, status=403)
+
     with transaction.atomic():
         PhanCongNhiemVu.objects.filter(maNhiemVu=nv).delete()
         LichSuNhiemVu.objects.filter(maNhiemVu=nv).delete()

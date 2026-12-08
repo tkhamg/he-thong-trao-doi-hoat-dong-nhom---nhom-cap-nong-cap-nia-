@@ -1,14 +1,31 @@
+from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.contrib.auth.hashers import make_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from core.models import (
-    TaiKhoan, HoSoSinhVien, HoSoGiangVien,
-    PhienDangNhap, LopHocPhan, ThongBao
+    TaiKhoan, HoSoSinhVien, HoSoGiangVien, LopSinhVien, Khoa,
+    PhienDangNhap, NhatKyTaiKhoan,
+    LopHocPhan, ThamGiaLop,
+    ThongBao, YeuCauVangMat,
+    NhomHocTap, ThanhVienNhom, PhanCongNhiemVu, DanhGiaDongGop
 )
 
 
-# --- 1. CỤM QUẢN TRỊ TÀI KHOẢN (MOD-08-01 & MOD-08-02) ---
+# --- HÀM GHI NHẬT KÝ HOẠT ĐỘNG TÀI KHOẢN ---
+
+def ghi_nhat_ky_tai_khoan(admin_user: TaiKhoan, target_user: TaiKhoan, hanh_dong: str, thanh_cong: bool = True, ip_addr: str = '127.0.0.1'):
+    NhatKyTaiKhoan.objects.create(
+        maTaiKhoan=target_user,
+        nguoiThucHien=admin_user,
+        hanhDong=hanh_dong,
+        thanhCong=thanh_cong,
+        diaChiMang=ip_addr
+    )
+
+
+# --- 1. CỤM QUẢN TRỊ TÀI KHOẢN (MOD-08-01 -> MOD-08-06) ---
 
 def lay_danh_sach_tai_khoan(tu_khoa='', vai_tro='', trang_thai=''):
     """MOD-08-01: Tra cứu tài khoản kèm mã định danh (SV/GV) và tên khoa"""
@@ -38,16 +55,20 @@ def lay_danh_sach_tai_khoan(tu_khoa='', vai_tro='', trang_thai=''):
     for tk in qs:
         ma_dinh_danh = f"QT{tk.maTaiKhoan:03d}"
         ten_khoa = "—"
+        ma_lop_sv_id = None
+        ma_khoa_id = None
 
         if tk.vaiTro == 'sinh_vien' and hasattr(tk, 'hososinhvien'):
             sv = tk.hososinhvien
             ma_dinh_danh = sv.maSinhVien
+            ma_lop_sv_id = sv.maLopSinhVien_id
             if sv.maLopSinhVien and sv.maLopSinhVien.maNganh and sv.maLopSinhVien.maNganh.maKhoa:
                 ten_khoa = sv.maLopSinhVien.maNganh.maKhoa.tenKhoa
 
         elif tk.vaiTro == 'giang_vien' and hasattr(tk, 'hosogiangvien'):
             gv = tk.hosogiangvien
             ma_dinh_danh = gv.maGiangVien
+            ma_khoa_id = gv.maKhoa_id
             if gv.maKhoa:
                 ten_khoa = gv.maKhoa.tenKhoa
 
@@ -58,12 +79,15 @@ def lay_danh_sach_tai_khoan(tu_khoa='', vai_tro='', trang_thai=''):
             'email': tk.email,
             'vaiTro': tk.vaiTro,
             'ten_khoa': ten_khoa,
+            'ma_lop_sv_id': ma_lop_sv_id,
+            'ma_khoa_id': ma_khoa_id,
             'biKhoa': tk.biKhoa,
+            'ngayTao': tk.ngayTao,
         })
     return ket_qua
 
 
-def khoa_hoac_mo_khoa_tai_khoan(admin_user: TaiKhoan, target_ma_tai_khoan: int):
+def khoa_hoac_mo_khoa_tai_khoan(admin_user: TaiKhoan, target_ma_tai_khoan: int, ip_addr: str = '127.0.0.1'):
     """MOD-08-02 & MOD-08-03: Khóa/Mở khóa tài khoản & thu hồi toàn bộ phiên đang mở"""
     if admin_user.vaiTro != 'quan_tri_vien':
         raise PermissionDenied("Chỉ quản trị viên mới có quyền thao tác.")
@@ -77,17 +101,146 @@ def khoa_hoac_mo_khoa_tai_khoan(admin_user: TaiKhoan, target_ma_tai_khoan: int):
         target.biKhoa = not target.biKhoa
         target.save(update_fields=['biKhoa'])
 
-        # Khi khóa tài khoản -> thu hồi ngay tất cả phiên chưa thu hồi
         if target.biKhoa:
             PhienDangNhap.objects.filter(
                 maTaiKhoan=target,
                 thuHoiLuc__isnull=True
             ).update(thuHoiLuc=timezone.now())
+            hanh_dong = f"Khóa tài khoản ({target.email})"
+        else:
+            hanh_dong = f"Mở khóa tài khoản ({target.email})"
 
+        ghi_nhat_ky_tai_khoan(admin_user, target, hanh_dong, True, ip_addr)
         return target
 
 
-# --- 2. CỤM THÔNG BÁO LỚP HỌC PHẦN (MOD-06-01 & MOD-06-02) ---
+def tao_tai_khoan_moi(admin_user: TaiKhoan, du_lieu: dict, ip_addr: str = '127.0.0.1'):
+    """MOD-08-04: Quản trị viên tạo tài khoản mới kèm hồ sơ SV/GV"""
+    if admin_user.vaiTro != 'quan_tri_vien':
+        raise PermissionDenied("Chỉ quản trị viên mới có quyền tạo tài khoản.")
+
+    ho_ten = (du_lieu.get('ho_ten') or '').strip()
+    email = (du_lieu.get('email') or '').strip().lower()
+    mat_khau = (du_lieu.get('mat_khau') or '').strip()
+    vai_tro = (du_lieu.get('vai_tro') or '').strip()
+    ma_dinh_danh = (du_lieu.get('ma_dinh_danh') or '').strip()
+
+    if not ho_ten or not email or not mat_khau:
+        raise ValidationError("Họ tên, email và mật khẩu khởi tạo không được để trống.")
+    if len(mat_khau) < 6:
+        raise ValidationError("Mật khẩu khởi tạo phải có ít nhất 6 ký tự.")
+    if vai_tro not in ('sinh_vien', 'giang_vien', 'quan_tri_vien'):
+        raise ValidationError("Vai trò tài khoản không hợp lệ.")
+    if TaiKhoan.objects.filter(email=email).exists():
+        raise ValidationError(f"Email '{email}' đã tồn tại trong hệ thống.")
+
+    if vai_tro in ('sinh_vien', 'giang_vien') and not ma_dinh_danh:
+        raise ValidationError("Vui lòng nhập Mã sinh viên hoặc Mã giảng viên.")
+
+    with transaction.atomic():
+        if vai_tro == 'sinh_vien' and HoSoSinhVien.objects.filter(maSinhVien=ma_dinh_danh).exists():
+            raise ValidationError(f"Mã sinh viên '{ma_dinh_danh}' đã tồn tại.")
+        if vai_tro == 'giang_vien' and HoSoGiangVien.objects.filter(maGiangVien=ma_dinh_danh).exists():
+            raise ValidationError(f"Mã giảng viên '{ma_dinh_danh}' đã tồn tại.")
+
+        tk = TaiKhoan.objects.create(
+            hoTen=ho_ten,
+            email=email,
+            matKhauBam=make_password(mat_khau),
+            vaiTro=vai_tro,
+            biKhoa=False
+        )
+
+        if vai_tro == 'sinh_vien':
+            ma_lop = du_lieu.get('ma_lop_sv') or None
+            HoSoSinhVien.objects.create(
+                maTaiKhoan=tk,
+                vaiTro='sinh_vien',
+                maSinhVien=ma_dinh_danh,
+                maLopSinhVien_id=ma_lop if ma_lop else None
+            )
+        elif vai_tro == 'giang_vien':
+            ma_khoa = du_lieu.get('ma_khoa') or None
+            HoSoGiangVien.objects.create(
+                maTaiKhoan=tk,
+                vaiTro='giang_vien',
+                maGiangVien=ma_dinh_danh,
+                maKhoa_id=ma_khoa if ma_khoa else None
+            )
+
+        ghi_nhat_ky_tai_khoan(admin_user, tk, f"Tạo tài khoản mới ({vai_tro}: {email})", True, ip_addr)
+        return tk
+
+
+def cap_nhat_tai_khoan(admin_user: TaiKhoan, target_ma_tai_khoan: int, du_lieu: dict, ip_addr: str = '127.0.0.1'):
+    """MOD-08-05: Cập nhật thông tin tài khoản hoặc đặt lại mật khẩu mới"""
+    if admin_user.vaiTro != 'quan_tri_vien':
+        raise PermissionDenied("Chỉ quản trị viên mới có quyền cập nhật tài khoản.")
+
+    ho_ten = (du_lieu.get('ho_ten') or '').strip()
+    email = (du_lieu.get('email') or '').strip().lower()
+    mat_khau_moi = (du_lieu.get('mat_khau_moi') or '').strip()
+    ma_dinh_danh = (du_lieu.get('ma_dinh_danh') or '').strip()
+
+    if not ho_ten or not email:
+        raise ValidationError("Họ tên và email không được để trống.")
+    if mat_khau_moi and len(mat_khau_moi) < 6:
+        raise ValidationError("Mật khẩu mới phải có ít nhất 6 ký tự.")
+
+    with transaction.atomic():
+        target = TaiKhoan.objects.select_for_update().get(maTaiKhoan=target_ma_tai_khoan)
+
+        if TaiKhoan.objects.filter(email=email).exclude(maTaiKhoan=target.maTaiKhoan).exists():
+            raise ValidationError(f"Email '{email}' đã được sử dụng bởi tài khoản khác.")
+
+        target.hoTen = ho_ten
+        target.email = email
+        update_fields = ['hoTen', 'email']
+
+        if mat_khau_moi:
+            target.matKhauBam = make_password(mat_khau_moi)
+            update_fields.append('matKhauBam')
+            PhienDangNhap.objects.filter(maTaiKhoan=target, thuHoiLuc__isnull=True).update(thuHoiLuc=timezone.now())
+
+        target.save(update_fields=update_fields)
+
+        if target.vaiTro == 'sinh_vien' and hasattr(target, 'hososinhvien'):
+            sv = target.hososinhvien
+            if ma_dinh_danh:
+                if HoSoSinhVien.objects.filter(maSinhVien=ma_dinh_danh).exclude(maTaiKhoan=target).exists():
+                    raise ValidationError(f"Mã sinh viên '{ma_dinh_danh}' đã tồn tại.")
+                sv.maSinhVien = ma_dinh_danh
+            ma_lop = du_lieu.get('ma_lop_sv')
+            sv.maLopSinhVien_id = ma_lop if ma_lop else None
+            sv.save(update_fields=['maSinhVien', 'maLopSinhVien'])
+
+        elif target.vaiTro == 'giang_vien' and hasattr(target, 'hosogiangvien'):
+            gv = target.hosogiangvien
+            if ma_dinh_danh:
+                if HoSoGiangVien.objects.filter(maGiangVien=ma_dinh_danh).exclude(maTaiKhoan=target).exists():
+                    raise ValidationError(f"Mã giảng viên '{ma_dinh_danh}' đã tồn tại.")
+                gv.maGiangVien = ma_dinh_danh
+            ma_khoa = du_lieu.get('ma_khoa')
+            gv.maKhoa_id = ma_khoa if ma_khoa else None
+            gv.save(update_fields=['maGiangVien', 'maKhoa'])
+
+        mo_ta = f"Cập nhật thông tin tài khoản ({target.email})"
+        if mat_khau_moi:
+            mo_ta += " & đặt lại mật khẩu"
+        ghi_nhat_ky_tai_khoan(admin_user, target, mo_ta, True, ip_addr)
+        return target
+
+
+def lay_nhat_ky_tai_khoan(limit: int = 30):
+    """MOD-08-06: Lấy danh sách nhật ký hoạt động tài khoản mới nhất"""
+    return (
+        NhatKyTaiKhoan.objects
+        .select_related('maTaiKhoan', 'nguoiThucHien')
+        .order_by('-thoiDiem', '-maNhatKy')[:limit]
+    )
+
+
+# --- 2. CỤM THÔNG BÁO & ĐƠN XIN VẮNG (MOD-06-01 -> MOD-06-06) ---
 
 def lay_danh_sach_thong_bao(lop: LopHocPhan):
     """MOD-06-02: Lấy thông báo của lớp theo thứ tự mới nhất"""
@@ -117,3 +270,174 @@ def dang_thong_bao_lop(user: TaiKhoan, lop: LopHocPhan, tieu_de: str, noi_dung: 
             tieuDe=tieu_de,
             noiDung=noi_dung
         )
+
+
+def sua_thong_bao_lop(user: TaiKhoan, lop: LopHocPhan, ma_thong_bao: int, tieu_de: str, noi_dung: str):
+    """MOD-06-03a: Giảng viên phụ trách chỉnh sửa thông báo"""
+    if user.vaiTro != 'giang_vien' or lop.maGiangVien_id != user.maTaiKhoan:
+        raise PermissionDenied("Chỉ giảng viên phụ trách lớp này mới được sửa thông báo.")
+
+    tieu_de = (tieu_de or '').strip()
+    noi_dung = (noi_dung or '').strip()
+    if not tieu_de or not noi_dung:
+        raise ValidationError("Tiêu đề và nội dung không được để trống.")
+
+    with transaction.atomic():
+        tb = ThongBao.objects.select_for_update().get(maThongBao=ma_thong_bao, maLopHocPhan=lop)
+        tb.tieuDe = tieu_de
+        tb.noiDung = noi_dung
+        tb.save(update_fields=['tieuDe', 'noiDung'])
+        return tb
+
+
+def xoa_thong_bao_lop(user: TaiKhoan, lop: LopHocPhan, ma_thong_bao: int):
+    """MOD-06-03b: Giảng viên phụ trách xóa thông báo"""
+    if user.vaiTro != 'giang_vien' or lop.maGiangVien_id != user.maTaiKhoan:
+        raise PermissionDenied("Chỉ giảng viên phụ trách lớp này mới được xóa thông báo.")
+
+    with transaction.atomic():
+        tb = ThongBao.objects.get(maThongBao=ma_thong_bao, maLopHocPhan=lop)
+        tb.delete()
+
+
+def gui_yeu_cau_vang_mat(user: TaiKhoan, lop: LopHocPhan, ngay_vang, ly_do: str):
+    """MOD-06-04: Sinh viên trong lớp nộp đơn xin vắng mặt"""
+    if user.vaiTro != 'sinh_vien':
+        raise PermissionDenied("Chỉ sinh viên mới có thể gửi đơn xin vắng.")
+
+    da_tham_gia = ThamGiaLop.objects.filter(
+        maLopHocPhan=lop, maSinhVien_id=user.maTaiKhoan, trangThai='da_duyet'
+    ).exists()
+    if not da_tham_gia:
+        raise PermissionDenied("Bạn chưa được duyệt vào lớp học phần này.")
+
+    ly_do = (ly_do or '').strip()
+    if not ngay_vang or not ly_do:
+        raise ValidationError("Vui lòng chọn ngày vắng và nhập lý do cụ thể.")
+
+    with transaction.atomic():
+        hoso_sv = HoSoSinhVien.objects.get(maTaiKhoan=user)
+        if YeuCauVangMat.objects.filter(
+            maLopHocPhan=lop, maSinhVien=hoso_sv, ngayVang=ngay_vang
+        ).exists():
+            raise ValidationError(f"Bạn đã gửi đơn xin vắng cho ngày {ngay_vang} trong lớp này rồi.")
+
+        return YeuCauVangMat.objects.create(
+            maLopHocPhan=lop,
+            maSinhVien=hoso_sv,
+            ngayVang=ngay_vang,
+            lyDo=ly_do,
+            trangThai='cho_duyet'
+        )
+
+
+def lay_danh_sach_yeu_cau_vang(user: TaiKhoan, lop: LopHocPhan):
+    """MOD-06-05: Lấy danh sách đơn xin vắng (GV thấy cả lớp, SV chỉ thấy đơn của mình)"""
+    qs = (
+        YeuCauVangMat.objects
+        .filter(maLopHocPhan=lop)
+        .select_related('maSinhVien__maTaiKhoan', 'nguoiDuyet__maTaiKhoan')
+        .order_by('-ngayVang', '-maYeuCau')
+    )
+    if user.vaiTro == 'sinh_vien':
+        qs = qs.filter(maSinhVien_id=user.maTaiKhoan)
+    return qs
+
+
+def xu_ly_yeu_cau_vang_mat(user: TaiKhoan, lop: LopHocPhan, ma_yeu_cau: int, quyet_dinh: str):
+    """MOD-06-06: Giảng viên duyệt (chap_nhan) hoặc từ chối (tu_choi) đơn xin vắng"""
+    if user.vaiTro != 'giang_vien' or lop.maGiangVien_id != user.maTaiKhoan:
+        raise PermissionDenied("Chỉ giảng viên phụ trách lớp mới có quyền duyệt đơn vắng.")
+
+    if quyet_dinh not in ('chap_nhan', 'tu_choi'):
+        raise ValidationError("Trạng thái duyệt không hợp lệ.")
+
+    with transaction.atomic():
+        yc = YeuCauVangMat.objects.select_for_update().get(maYeuCau=ma_yeu_cau, maLopHocPhan=lop)
+        if yc.trangThai != 'cho_duyet':
+            raise ValidationError("Đơn xin vắng này đã được xử lý trước đó.")
+
+        hoso_gv = HoSoGiangVien.objects.get(maTaiKhoan=user)
+        yc.trangThai = quyet_dinh
+        yc.nguoiDuyet = hoso_gv
+        yc.ngayDuyet = timezone.now()
+        yc.save(update_fields=['trangThai', 'nguoiDuyet', 'ngayDuyet'])
+        return yc
+
+
+# --- 3. CỤM ĐÁNH GIÁ ĐÓNG GÓP NHÓM (MOD-07-01 -> MOD-07-03) ---
+
+def lay_bang_danh_gia_nhom(nhom: NhomHocTap):
+    """MOD-07-01 & MOD-07-03: Tổng hợp chỉ số đóng góp Kanban và kết quả đánh giá"""
+    thanh_vien_qs = (
+        ThanhVienNhom.objects
+        .filter(maNhom=nhom)
+        .select_related('maSinhVien__maTaiKhoan')
+        .order_by('maSinhVien__maSinhVien')
+    )
+
+    phan_cong_qs = (
+        PhanCongNhiemVu.objects
+        .filter(maNhom=nhom)
+        .select_related('maNhiemVu')
+    )
+
+    danh_gia_map = {
+        dg.maSinhVien_id: dg
+        for dg in DanhGiaDongGop.objects.filter(maNhom=nhom).select_related('nguoiDanhGia__maTaiKhoan')
+    }
+
+    ket_qua = []
+    for tv in thanh_vien_qs:
+        sv = tv.maSinhVien
+        tasks_cua_sv = [pc.maNhiemVu for pc in phan_cong_qs if pc.maSinhVien_id == sv.maTaiKhoan_id]
+        tong_nv = len(tasks_cua_sv)
+        hoan_thanh = sum(1 for t in tasks_cua_sv if t.tienDo == 100)
+        tien_do_tb = round(sum(t.tienDo for t in tasks_cua_sv) / tong_nv) if tong_nv > 0 else 0
+        ty_le_ht = round((hoan_thanh / tong_nv) * 100) if tong_nv > 0 else 0
+
+        ket_qua.append({
+            'sinh_vien': sv,
+            'tai_khoan': sv.maTaiKhoan,
+            'tong_nv': tong_nv,
+            'hoan_thanh': hoan_thanh,
+            'ty_le_ht': ty_le_ht,
+            'tien_do_tb': tien_do_tb,
+            'danh_gia': danh_gia_map.get(sv.maTaiKhoan_id),
+        })
+    return ket_qua
+
+
+def luu_danh_gia_dong_gop(user: TaiKhoan, nhom: NhomHocTap, ma_sinh_vien_id: int, diem_str: str, nhan_xet: str):
+    """MOD-07-02: Giảng viên phụ trách lớp chấm điểm (0-10) và nhận xét đóng góp cho thành viên"""
+    lop = nhom.maLopHocPhan
+    if user.vaiTro != 'giang_vien' or lop.maGiangVien_id != user.maTaiKhoan:
+        raise PermissionDenied("Chỉ giảng viên phụ trách lớp mới có quyền đánh giá đóng góp.")
+
+    if not ThanhVienNhom.objects.filter(maNhom=nhom, maSinhVien_id=ma_sinh_vien_id).exists():
+        raise ValidationError("Sinh viên này không thuộc nhóm học tập đang đánh giá.")
+
+    try:
+        diem = Decimal((diem_str or '').strip())
+    except InvalidOperation:
+        raise ValidationError("Điểm đóng góp phải là số hợp lệ (từ 0 đến 10).")
+
+    if diem < Decimal('0') or diem > Decimal('10'):
+        raise ValidationError("Điểm đóng góp phải nằm trong khoảng từ 0.00 đến 10.00.")
+
+    nhan_xet = (nhan_xet or '').strip()
+
+    with transaction.atomic():
+        hoso_gv = HoSoGiangVien.objects.get(maTaiKhoan=user)
+        hoso_sv = HoSoSinhVien.objects.get(maTaiKhoan_id=ma_sinh_vien_id)
+        dg, _ = DanhGiaDongGop.objects.update_or_create(
+            maNhom=nhom,
+            maSinhVien=hoso_sv,
+            defaults={
+                'nguoiDanhGia': hoso_gv,
+                'diem': diem,
+                'nhanXet': nhan_xet,
+                'ngayDanhGia': timezone.now(),
+            }
+        )
+        return dg

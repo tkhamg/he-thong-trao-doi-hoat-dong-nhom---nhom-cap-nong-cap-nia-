@@ -17,6 +17,13 @@ from core.models import (
     LopSinhVien, NganhHoc, Khoa, BoMon
 )
 
+EMAIL_DOMAIN_NOI_BO = '@ued.udn.vn'
+
+
+def _la_email_ued(email):
+    """Kiểm tra email có kết thúc bằng @ued.udn.vn và có phần tên phía trước."""
+    return email.endswith(EMAIL_DOMAIN_NOI_BO) and len(email) > len(EMAIL_DOMAIN_NOI_BO)
+
 
 def _lay_ip(request):
     return request.META.get('REMOTE_ADDR') or None
@@ -86,6 +93,10 @@ def dang_ky(request):
             validate_email(email)
         except ValidationError:
             messages.error(request, "Email không hợp lệ.")
+            return render_register()
+
+        if not _la_email_ued(email):
+            messages.error(request, "Hệ thống nội bộ chỉ chấp nhận email trường cấp có đuôi @ued.udn.vn.")
             return render_register()
 
         if mat_khau != xac_nhan:
@@ -283,6 +294,9 @@ def _validate_profile_identity(request, account):
         validate_email(email)
     except ValidationError:
         messages.error(request, "Email không hợp lệ.")
+        return None
+    if not _la_email_ued(email):
+        messages.error(request, "Hệ thống nội bộ chỉ chấp nhận email trường cấp có đuôi @ued.udn.vn.")
         return None
     if TaiKhoan.objects.filter(email__iexact=email).exclude(pk=account.pk).exists():
         messages.error(request, "Email này đã được tài khoản khác sử dụng.")
