@@ -20,6 +20,7 @@ urlpatterns = [
     path('lop/<int:ma_lop_hoc_phan>/thong-bao/<int:ma_thong_bao>/xoa/', views.XoaThongBaoView.as_view(), name='xoa_thong_bao'),
     path('lop/<int:ma_lop_hoc_phan>/xin-vang/', views.GuiYeuCauVangView.as_view(), name='gui_xin_vang'),
     path('lop/<int:ma_lop_hoc_phan>/xin-vang/<int:ma_yeu_cau>/duyet/', views.DuyetYeuCauVangView.as_view(), name='duyet_xin_vang'),
+    path('quan-tri/thong-bao/', views.ThongBaoTuDongRedirectView.as_view(), name='quan_tri_thong_bao'),
 
     # MOD-07: Đánh giá đóng góp nhóm học tập (MOD-07-01 -> MOD-07-03)
     path('danh-gia/', views.DanhGiaDongGopView.as_view(), name='danh_gia_tong_quan'),
