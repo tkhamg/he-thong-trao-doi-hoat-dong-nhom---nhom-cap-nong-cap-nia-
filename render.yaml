@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: edugroup-staging
+    runtime: python
+    region: singapore
+    branch: develop
+    autoDeployTrigger: commit
+    plan: free
+    buildCommand: bash ./build.sh
+    startCommand: gunicorn he_thong_trao_doi_hoat_dong_nhom.wsgi:application --bind 0.0.0.0:$PORT
+    envVars:
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: edugroup-staging-db
+          property: connectionString
+
+databases:
+  - name: edugroup-staging-db
+    databaseName: edugroup_staging
+    user: edugroup_user
+    region: singapore
+    plan: free

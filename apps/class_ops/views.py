@@ -292,3 +292,20 @@ class DanhGiaDongGopView(ActiveSessionMixin, View):
         except Exception as e:
             messages.error(request, str(e))
         return redirect('class_ops:danh_gia_nhom', ma_nhom=ma_nhom)
+
+class ThongBaoTuDongRedirectView(RoleRequiredMixin, View):
+    allowed_roles = ["giang_vien", "sinh_vien"]
+
+    def get(self, request):
+        user = request.current_user
+        lop = None
+        if user.vaiTro == "giang_vien":
+            lop = LopHocPhan.objects.filter(maGiangVien__maTaiKhoan=user).first()
+
+        if not lop:
+            lop = LopHocPhan.objects.first()
+        if not lop:
+            messages.warning(request, "H? th?ng ch?a c? l?p h?c ph?n n?o ?? hi?n th? th?ng b?o.")
+            return redirect("/")
+
+        return redirect("class_ops:thong_bao_lop", ma_lop_hoc_phan=lop.maLopHocPhan)
