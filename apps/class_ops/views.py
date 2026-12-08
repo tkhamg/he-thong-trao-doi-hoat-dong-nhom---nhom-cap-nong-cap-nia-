@@ -16,6 +16,42 @@ from core.models import (
 from . import services
 
 
+def _lay_lop_mac_dinh_cho_user(user):
+    """Lấy lớp học phần phù hợp theo vai trò của người dùng (giảng viên hoặc sinh viên)."""
+    if not user:
+        return LopHocPhan.objects.first()
+
+    if user.vaiTro == 'giang_vien':
+        lop = LopHocPhan.objects.filter(maGiangVien_id=user.maTaiKhoan).first()
+        if lop:
+            return lop
+
+    elif user.vaiTro == 'sinh_vien':
+        lop_id = (
+            ThamGiaLop.objects.filter(
+                maSinhVien_id=user.maTaiKhoan,
+                trangThai='da_duyet'
+            )
+            .values_list('maLopHocPhan_id', flat=True)
+            .first()
+        )
+        if lop_id:
+            lop = LopHocPhan.objects.filter(maLopHocPhan=lop_id).first()
+            if lop:
+                return lop
+
+        # Fallback nếu sinh viên chưa có bản ghi 'da_duyet' nhưng có tham gia lớp
+        lop_id_bat_ky = (
+            ThamGiaLop.objects.filter(maSinhVien_id=user.maTaiKhoan)
+            .values_list('maLopHocPhan_id', flat=True)
+            .first()
+        )
+        if lop_id_bat_ky:
+            return LopHocPhan.objects.filter(maLopHocPhan=lop_id_bat_ky).first()
+
+    return LopHocPhan.objects.first()
+
+
 def dev_switch_role_view(request, role):
     """Hàm hỗ trợ test cục bộ (DEBUG=True)"""
     if not settings.DEBUG:
@@ -39,7 +75,8 @@ def dev_switch_role_view(request, role):
 
     if role == 'quan_tri_vien':
         return redirect('class_ops:quan_ly_tai_khoan')
-    lop = LopHocPhan.objects.first()
+
+    lop = _lay_lop_mac_dinh_cho_user(tk)
     if lop:
         return redirect('class_ops:thong_bao_lop', ma_lop_hoc_phan=lop.maLopHocPhan)
     return redirect('/')
@@ -293,19 +330,15 @@ class DanhGiaDongGopView(ActiveSessionMixin, View):
             messages.error(request, str(e))
         return redirect('class_ops:danh_gia_nhom', ma_nhom=ma_nhom)
 
+
 class ThongBaoTuDongRedirectView(RoleRequiredMixin, View):
     allowed_roles = ["giang_vien", "sinh_vien"]
 
     def get(self, request):
         user = request.current_user
-        lop = None
-        if user.vaiTro == "giang_vien":
-            lop = LopHocPhan.objects.filter(maGiangVien__maTaiKhoan=user).first()
-
+        lop = _lay_lop_mac_dinh_cho_user(user)
         if not lop:
-            lop = LopHocPhan.objects.first()
-        if not lop:
-            messages.warning(request, "H? th?ng ch?a c? l?p h?c ph?n n?o ?? hi?n th? th?ng b?o.")
+            messages.warning(request, "Hệ thống chưa có lớp học phần nào để hiển thị thông báo.")
             return redirect("/")
 
         return redirect("class_ops:thong_bao_lop", ma_lop_hoc_phan=lop.maLopHocPhan)
