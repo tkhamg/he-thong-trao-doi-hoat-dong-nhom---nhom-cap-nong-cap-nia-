@@ -1,7 +1,7 @@
 from decimal import Decimal, InvalidOperation
 from datetime import date
 from django.db import transaction
-from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Value
+from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -294,6 +294,8 @@ def lay_ds_lop_cho_thong_bao(user):
         don_vang_chua_xem = YeuCauVangMat.objects.filter(
             maLopHocPhan_id=OuterRef('pk'),
         )
+        if user.vaiTro == 'giang_vien':
+            don_vang_chua_xem = don_vang_chua_xem.filter(trangThai='cho_duyet')
         don_vang_chua_xem = (
             don_vang_chua_xem
             .exclude(
@@ -341,10 +343,7 @@ def danh_dau_lop_da_xem(user: TaiKhoan, ds_thong_bao, ds_yeu_cau_vang):
     """Ghi nhận các thông báo và đơn đang hiển thị đã được tài khoản xem."""
     thong_bao = list(ds_thong_bao)
     if user.vaiTro == 'giang_vien':
-        thong_bao = [
-            item for item in thong_bao
-            if item.nguoiDang.maTaiKhoan_id != user.maTaiKhoan
-        ]
+        thong_bao = []
     yeu_cau_vang = list(ds_yeu_cau_vang)
     if user.vaiTro == 'sinh_vien':
         yeu_cau_vang = []
@@ -506,8 +505,18 @@ def lay_danh_sach_yeu_cau_vang(user: TaiKhoan, lop: LopHocPhan):
         .order_by('-ngayVang', '-maYeuCau')
     )
     if user.vaiTro == 'sinh_vien':
-        qs = qs.filter(maSinhVien_id=user.maTaiKhoan)
+        qs = qs.filter(maSinhVien_id=user.maTaiKhoan).order_by('-maYeuCau')
     return qs
+
+
+def lay_danh_sach_yeu_cau_vang_da_duyet(lop: LopHocPhan):
+    """Lấy các đơn đã được chấp nhận, mới xử lý gần đây nhất trước."""
+    return (
+        YeuCauVangMat.objects
+        .filter(maLopHocPhan=lop, trangThai='chap_nhan')
+        .select_related('maSinhVien__maTaiKhoan')
+        .order_by(F('ngayDuyet').desc(nulls_last=True), '-maYeuCau')
+    )
 
 
 def xu_ly_yeu_cau_vang_mat(user: TaiKhoan, lop: LopHocPhan, ma_yeu_cau: int, quyet_dinh: str):
@@ -563,21 +572,21 @@ def _trich_xuat_bai_nop_tu_lich_su(ls: LichSuNhiemVu):
     }
 
 
-def lay_bang_danh_gia_nhom(nhom: NhomHocTap):
+def lay_bang_danh_gia_nhom(nhom: NhomHocTap, ma_sinh_vien_id=None):
     """MOD-07-01 & MOD-07-03: Tổng hợp chỉ số đóng góp Kanban, bài nộp từ lịch sử nhiệm vụ và kết quả đánh giá"""
-    thanh_vien_qs = (
-        ThanhVienNhom.objects
-        .filter(maNhom=nhom)
-        .select_related('maSinhVien__maTaiKhoan')
-        .order_by('maSinhVien__maSinhVien')
-    )
+    thanh_vien_qs = ThanhVienNhom.objects.filter(maNhom=nhom)
+    if ma_sinh_vien_id is not None:
+        thanh_vien_qs = thanh_vien_qs.filter(maSinhVien_id=ma_sinh_vien_id)
+    thanh_vien_qs = thanh_vien_qs.select_related(
+        'maSinhVien__maTaiKhoan'
+    ).order_by('maSinhVien__maSinhVien')
 
-    phan_cong_qs = list(
-        PhanCongNhiemVu.objects
-        .filter(maNhom=nhom)
-        .select_related('maNhiemVu__maCot', 'maNhiemVu__nguoiTao')
-        .order_by('-maNhiemVu__ngayTao', '-maNhiemVu__maNhiemVu')
-    )
+    phan_cong_query = PhanCongNhiemVu.objects.filter(maNhom=nhom)
+    if ma_sinh_vien_id is not None:
+        phan_cong_query = phan_cong_query.filter(maSinhVien_id=ma_sinh_vien_id)
+    phan_cong_qs = list(phan_cong_query.select_related(
+        'maNhiemVu__maCot', 'maNhiemVu__nguoiTao'
+    ).order_by('-maNhiemVu__ngayTao', '-maNhiemVu__maNhiemVu'))
 
     all_task_ids = [pc.maNhiemVu_id for pc in phan_cong_qs if pc.maNhiemVu_id]
     lich_su_theo_nv = {}
@@ -593,9 +602,12 @@ def lay_bang_danh_gia_nhom(nhom: NhomHocTap):
             if bai:
                 lich_su_theo_nv.setdefault(ls.maNhiemVu_id, []).append(bai)
 
+    danh_gia_query = DanhGiaDongGop.objects.filter(maNhom=nhom)
+    if ma_sinh_vien_id is not None:
+        danh_gia_query = danh_gia_query.filter(maSinhVien_id=ma_sinh_vien_id)
     danh_gia_map = {
         dg.maSinhVien_id: dg
-        for dg in DanhGiaDongGop.objects.filter(maNhom=nhom).select_related('nguoiDanhGia__maTaiKhoan')
+        for dg in danh_gia_query.select_related('nguoiDanhGia__maTaiKhoan')
     }
 
     ket_qua = []

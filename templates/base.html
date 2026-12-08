@@ -252,10 +252,13 @@
                     <span class="icon-box icon-amber"><i class="bi bi-megaphone-fill"></i></span>
                     <span>Thông báo & Đơn vắng</span>
                     {% if class_ops_notification_total %}
-                    <span class="badge rounded-pill bg-danger ms-auto"
+                    <span class="badge rounded-pill {% if request.current_user.vaiTro == 'giang_vien' %}bg-warning text-dark{% else %}bg-danger{% endif %} ms-auto"
                           {% if request.current_user.vaiTro == 'sinh_vien' %}
                           title="{{ class_ops_announcement_count }} thông báo chưa xem"
                           aria-label="{{ class_ops_announcement_count }} thông báo chưa xem">
+                          {% elif request.current_user.vaiTro == 'giang_vien' %}
+                          title="{{ class_ops_absence_count }} đơn xin vắng chờ duyệt"
+                          aria-label="{{ class_ops_absence_count }} đơn xin vắng chờ duyệt">
                           {% else %}
                           title="{{ class_ops_announcement_count }} thông báo chưa xem; {{ class_ops_absence_count }} đơn xin vắng chưa xem"
                           aria-label="{{ class_ops_announcement_count }} thông báo chưa xem và {{ class_ops_absence_count }} đơn xin vắng chưa xem">
@@ -303,10 +306,13 @@
                     <span class="icon-box icon-amber"><i class="bi bi-megaphone-fill"></i></span>
                     <span>Thông báo & Đơn vắng</span>
                     {% if class_ops_notification_total %}
-                    <span class="badge rounded-pill bg-danger ms-auto"
+                    <span class="badge rounded-pill {% if request.current_user.vaiTro == 'giang_vien' %}bg-warning text-dark{% else %}bg-danger{% endif %} ms-auto"
                           {% if request.current_user.vaiTro == 'sinh_vien' %}
                           title="{{ class_ops_announcement_count }} thông báo chưa xem"
                           aria-label="{{ class_ops_announcement_count }} thông báo chưa xem">
+                          {% elif request.current_user.vaiTro == 'giang_vien' %}
+                          title="{{ class_ops_absence_count }} đơn xin vắng chờ duyệt"
+                          aria-label="{{ class_ops_absence_count }} đơn xin vắng chờ duyệt">
                           {% else %}
                           title="{{ class_ops_announcement_count }} thông báo chưa xem; {{ class_ops_absence_count }} đơn xin vắng chưa xem"
                           aria-label="{{ class_ops_announcement_count }} thông báo chưa xem và {{ class_ops_absence_count }} đơn xin vắng chưa xem">
@@ -385,7 +391,8 @@
         <main class="content-container">
             {% if messages %}
                 {% for message in messages %}
-                    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+                    <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+                        {% if message.tags == 'error' %}<i class="bi bi-exclamation-triangle-fill me-2"></i>{% endif %}
                         {{ message }}
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>

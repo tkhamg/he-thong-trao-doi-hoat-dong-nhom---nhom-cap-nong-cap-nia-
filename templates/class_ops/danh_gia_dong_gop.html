@@ -6,22 +6,54 @@
   <div>
     <h4 class="fw-bold text-dark mb-1">Đánh giá mức độ đóng góp nhóm học tập</h4>
     <p class="text-muted small mb-0">
-      Thống kê tiến độ nhiệm vụ Kanban, bài làm / minh chứng đã nộp và kết quả đánh giá thành viên
+      Theo dõi tiến độ và đánh giá riêng từng thành viên trong nhóm.
     </p>
   </div>
 
-  {% if ds_nhom %}
-  <div class="d-flex align-items-center gap-2">
-    <span class="small text-muted text-nowrap">Chọn nhóm:</span>
-    <select class="form-select form-select-sm" style="min-width: 260px;" onchange="if(this.value) window.location.href=this.value;">
-      {% for item in ds_nhom %}
-        <option value="{% url 'class_ops:danh_gia_nhom' item.maNhom %}" {% if nhom and item.maNhom == nhom.maNhom %}selected{% endif %}>
-          [{{ item.maLopHocPhan.kyHieuLop }}] {{ item.tenNhom }}
-        </option>
-      {% endfor %}
-    </select>
+  <div class="card border-0 shadow-sm rounded-4 w-100">
+    <div class="card-body p-3">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <form method="get" action="{% url 'class_ops:danh_gia_tong_quan' %}">
+            <label for="lop-hoc-phan" class="form-label small fw-semibold">1. Chọn lớp học phần</label>
+            <select id="lop-hoc-phan" name="ma_lop_hoc_phan" class="form-select"
+                    onchange="this.form.submit()">
+              <option value="">-- Chọn lớp học phần --</option>
+              {% for item in ds_lop %}
+                <option value="{{ item.pk }}" {% if lop_hien_tai and item.pk == lop_hien_tai.pk %}selected{% endif %}>
+                  {{ item.kyHieuLop }} — {{ item.tenLopHocPhan }}
+                </option>
+              {% endfor %}
+            </select>
+          </form>
+        </div>
+        {% if lop_hien_tai and current_user.vaiTro == 'sinh_vien' %}
+        <div class="col-md-6">
+          <div class="small fw-semibold mb-2">2. Nhóm học tập của bạn</div>
+          <div class="form-control bg-light">
+            {% if nhom %}{{ nhom.tenNhom }}{% else %}Bạn chưa tham gia nhóm trong lớp học phần này.{% endif %}
+          </div>
+        </div>
+        {% elif lop_hien_tai %}
+        <div class="col-md-6">
+          <form method="get" action="{% url 'class_ops:danh_gia_tong_quan' %}">
+            <input type="hidden" name="ma_lop_hoc_phan" value="{{ lop_hien_tai.pk }}">
+            <label for="nhom-hoc-tap" class="form-label small fw-semibold">2. Chọn nhóm học tập</label>
+            <select id="nhom-hoc-tap" name="ma_nhom" class="form-select"
+                    onchange="this.form.submit()">
+              <option value="">-- Chọn nhóm học tập --</option>
+              {% for item in ds_nhom %}
+                <option value="{{ item.pk }}" {% if nhom and item.pk == nhom.pk %}selected{% endif %}>
+                  {{ item.tenNhom }}
+                </option>
+              {% endfor %}
+            </select>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+    </div>
   </div>
-  {% endif %}
 </div>
 
 {% if nhom %}
@@ -31,7 +63,12 @@
       <span class="badge bg-primary-subtle text-primary-emphasis mb-2">{{ nhom.maLopHocPhan.kyHieuLop }} — {{ nhom.maLopHocPhan.tenLopHocPhan }}</span>
       <h5 class="fw-bold text-dark mb-1">{{ nhom.tenNhom }}</h5>
       <p class="text-muted small mb-0">
-        Giảng viên chấm điểm: <strong>{{ nhom.maLopHocPhan.maGiangVien.maTaiKhoan.hoTen }}</strong> · Thành viên: <strong>{{ bang_danh_gia|length }}</strong> sinh viên
+        {% if current_user.vaiTro == 'sinh_vien' %}
+          Giảng viên: <strong>{{ nhom.maLopHocPhan.maGiangVien.maTaiKhoan.hoTen }}</strong>
+          · Đánh giá cá nhân của bạn
+        {% else %}
+          <strong>{{ bang_danh_gia|length }}</strong> thành viên · Chấm điểm riêng từng người
+        {% endif %}
       </p>
     </div>
     <div class="text-end">
@@ -52,7 +89,7 @@
           <th class="py-3 text-center">Nhiệm vụ Kanban</th>
           <th class="py-3" style="min-width: 170px;">Tiến độ trung bình</th>
           <th class="py-3 text-center">Điểm đóng góp</th>
-          <th class="py-3">Nhận xét của giảng viên</th>
+          <th class="py-3">Nhận xét</th>
           {% if co_quyen_cham %}
           <th class="pe-4 py-3 text-end">Thao tác</th>
           {% endif %}
@@ -64,11 +101,14 @@
           <td class="ps-4 fw-semibold text-dark">{{ row.sinh_vien.maSinhVien }}</td>
           <td>
             <div class="fw-medium text-dark">{{ row.tai_khoan.hoTen }}</div>
-            <div class="text-muted small">{{ row.tai_khoan.email }}</div>
           </td>
           <td class="text-center">
             <span class="badge bg-light text-dark border px-2.5 py-1">
-              Hoàn thành <strong>{{ row.hoan_thanh }}/{{ row.tong_nv }}</strong> việc
+              {% if row.tong_nv %}
+                Hoàn thành <strong>{{ row.hoan_thanh }}/{{ row.tong_nv }}</strong>
+              {% else %}
+                Chưa giao nhiệm vụ
+              {% endif %}
             </span>
           </td>
           <td>
@@ -102,30 +142,71 @@
           <td class="pe-4 text-end">
             <button type="button" class="btn btn-sm btn-primary fw-medium px-3"
                     data-bs-toggle="modal" data-bs-target="#modalChamDiem{{ row.tai_khoan.maTaiKhoan }}">
-              <i class="bi bi-pencil-square me-1"></i>{% if row.danh_gia %}Sửa điểm{% else %}Chấm điểm{% endif %}
+              <i class="bi bi-pencil-square me-1"></i>{% if row.danh_gia %}Sửa đánh giá{% else %}Chấm điểm{% endif %}
             </button>
 
-            <div class="modal fade text-start" id="modalChamDiem{{ row.tai_khoan.maTaiKhoan }}" tabindex="-1" aria-hidden="true">
+            <div class="modal fade text-start" id="modalChamDiem{{ row.tai_khoan.maTaiKhoan }}" tabindex="-1"
+                 aria-labelledby="modalChamDiemTieuDe{{ row.tai_khoan.maTaiKhoan }}" aria-hidden="true">
               <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content border-0 shadow rounded-4">
-                  <form method="POST" action="{% url 'class_ops:danh_gia_nhom' nhom.maNhom %}">
+                  <form method="POST" class="d-flex flex-column flex-grow-1 overflow-hidden"
+                        action="{% url 'class_ops:danh_gia_nhom' nhom.maNhom %}">
                     {% csrf_token %}
                     <input type="hidden" name="ma_sinh_vien" value="{{ row.tai_khoan.maTaiKhoan }}">
                     <div class="modal-header border-bottom">
-                      <h6 class="modal-title fw-bold">
-                        Đánh giá đóng góp: {{ row.tai_khoan.hoTen }} ({{ row.sinh_vien.maSinhVien }})
-                      </h6>
-                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                      <div>
+                        <h5 class="modal-title fw-bold" id="modalChamDiemTieuDe{{ row.tai_khoan.maTaiKhoan }}">
+                          Đánh giá đóng góp
+                        </h5>
+                        <div class="small text-muted mt-1">
+                          {{ row.tai_khoan.hoTen }} · MSSV {{ row.sinh_vien.maSinhVien }}
+                        </div>
+                      </div>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                     </div>
                     <div class="modal-body">
-                      <div class="alert alert-light border small mb-3">
-                        Số liệu Kanban hiện tại: Hoàn thành <strong>{{ row.hoan_thanh }}/{{ row.tong_nv }}</strong> nhiệm vụ (tiến độ TB <strong>{{ row.tien_do_tb }}%</strong>).
+                      <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span class="badge bg-light text-dark border px-3 py-2">
+                          {% if row.tong_nv %}
+                            Hoàn thành {{ row.hoan_thanh }}/{{ row.tong_nv }} nhiệm vụ
+                          {% else %}
+                            Chưa được giao nhiệm vụ
+                          {% endif %}
+                        </span>
+                        <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2">
+                          Tiến độ TB {{ row.tien_do_tb }}%
+                        </span>
                       </div>
 
-                      <div class="mb-3">
-                        <label class="form-label small fw-semibold d-block">
-                          Bài làm / sản phẩm đã nộp ({{ row.bai_nop_cua_sv|length }})
-                        </label>
+                      <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                          <label for="diemDongGop{{ row.tai_khoan.maTaiKhoan }}" class="form-label small fw-semibold">
+                            Điểm đóng góp <span class="text-danger">*</span>
+                          </label>
+                          <div class="input-group">
+                            <input id="diemDongGop{{ row.tai_khoan.maTaiKhoan }}" type="number" name="diem"
+                                   step="0.25" min="0" max="10" required
+                                   value="{% if row.danh_gia %}{{ row.danh_gia.diem }}{% endif %}"
+                                   placeholder="VD: 8.5" class="form-control">
+                            <span class="input-group-text">/ 10</span>
+                          </div>
+                          <div class="form-text">Có thể chấm theo bước 0,25.</div>
+                        </div>
+                        <div class="col-md-8">
+                          <label for="nhanXet{{ row.tai_khoan.maTaiKhoan }}" class="form-label small fw-semibold">
+                            Nhận xét
+                          </label>
+                          <textarea id="nhanXet{{ row.tai_khoan.maTaiKhoan }}" name="nhan_xet" rows="3"
+                                    placeholder="Nêu điểm mạnh và điều cần cải thiện..."
+                                    class="form-control">{% if row.danh_gia %}{{ row.danh_gia.nhanXet }}{% endif %}</textarea>
+                        </div>
+                      </div>
+
+                      <details class="border rounded-3 mb-3">
+                        <summary class="px-3 py-2 small fw-semibold">
+                          Minh chứng đã nộp ({{ row.bai_nop_cua_sv|length }})
+                        </summary>
+                        <div class="px-3 pb-3">
                         {% if row.bai_nop_cua_sv %}
                           <div class="list-group border rounded-3">
                             {% for bai in row.bai_nop_cua_sv %}
@@ -157,12 +238,14 @@
                             Sinh viên chưa có bài nộp / liên kết minh chứng nào trên các nhiệm vụ được giao.
                           </div>
                         {% endif %}
-                      </div>
+                        </div>
+                      </details>
 
-                      <div class="mb-3">
-                        <label class="form-label small fw-semibold d-block">
-                          Nhiệm vụ Kanban được giao ({{ row.nhiem_vu_chi_tiet|length }})
-                        </label>
+                      <details class="border rounded-3 mb-3">
+                        <summary class="px-3 py-2 small fw-semibold">
+                          Nhiệm vụ được giao ({{ row.nhiem_vu_chi_tiet|length }})
+                        </summary>
+                        <div class="px-3 pb-3">
                         {% if row.nhiem_vu_chi_tiet %}
                           <div class="list-group border rounded-3">
                             {% for nv in row.nhiem_vu_chi_tiet %}
@@ -203,20 +286,9 @@
                             Sinh viên chưa được phân công nhiệm vụ Kanban nào trong nhóm.
                           </div>
                         {% endif %}
-                      </div>
+                        </div>
+                      </details>
 
-                      <div class="mb-3">
-                        <label class="form-label small fw-semibold">Điểm đóng góp (thang 0 – 10) <span class="text-danger">*</span></label>
-                        <input type="number" name="diem" step="0.25" min="0" max="10" required
-                               value="{% if row.danh_gia %}{{ row.danh_gia.diem }}{% endif %}"
-                               placeholder="VD: 8.5" class="form-control">
-                      </div>
-                      <div>
-                        <label class="form-label small fw-semibold">Nhận xét chi tiết</label>
-                        <textarea name="nhan_xet" rows="3"
-                                  placeholder="Nhận xét về tinh thần phối hợp và mức độ hoàn thành công việc..."
-                                  class="form-control">{% if row.danh_gia %}{{ row.danh_gia.nhanXet }}{% endif %}</textarea>
-                      </div>
                     </div>
                     <div class="modal-footer border-top">
                       <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
@@ -240,10 +312,29 @@
     </table>
   </div>
 </div>
+{% elif lop_hien_tai %}
+<div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+  <i class="bi bi-people fs-1 d-block mb-2"></i>
+  {% if ds_nhom %}
+    Chọn nhóm học tập để xem đánh giá đóng góp.
+  {% elif current_user.vaiTro == 'sinh_vien' %}
+    Bạn chưa tham gia nhóm học tập nào trong lớp học phần này.
+  {% else %}
+    Lớp học phần này chưa có nhóm học tập.
+  {% endif %}
+</div>
 {% else %}
 <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
   <i class="bi bi-people fs-1 d-block mb-2"></i>
-  Bạn chưa tham gia hoặc phụ trách nhóm học tập nào.
+  {% if ds_lop %}
+    Chọn lớp học phần trước, sau đó chọn nhóm để xem đánh giá đóng góp.
+  {% elif current_user.vaiTro == 'sinh_vien' %}
+    Bạn chưa có lớp học phần đã được duyệt tham gia.
+  {% elif current_user.vaiTro == 'giang_vien' %}
+    Bạn chưa được phân công phụ trách lớp học phần nào.
+  {% else %}
+    Hiện chưa có lớp học phần để hiển thị.
+  {% endif %}
 </div>
 {% endif %}
 {% endblock %}

@@ -15,13 +15,13 @@
       <form method="post" novalidate>
         {% csrf_token %}
         <input type="hidden" name="action" value="preview">
-        <div class="row g-3 align-items-start">
+        <div class="row g-3 align-items-end">
           <div class="col-md-9">
             <label for="{{ form.ma_tham_gia.id_for_label }}" class="form-label fw-semibold">{{ form.ma_tham_gia.label }}</label>
             {{ form.ma_tham_gia }}
             {% for error in form.ma_tham_gia.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
           </div>
-          <div class="col-md-3 d-grid pt-md-4">
+          <div class="col-md-3 d-grid">
             <button type="submit" class="btn btn-primary">Kiểm tra mã</button>
           </div>
         </div>
