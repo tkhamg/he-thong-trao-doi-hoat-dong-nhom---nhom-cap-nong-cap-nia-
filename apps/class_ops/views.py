@@ -6,7 +6,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.http import Http404
 from django.core.paginator import Paginator
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 from django.conf import settings
 from core.mixins import ActiveSessionMixin, RoleRequiredMixin
@@ -142,7 +142,32 @@ class ThongBaoLopView(ActiveSessionMixin, View):
         co_quyen_dang = self._kiem_tra_quyen_lop(request.current_user, lop)
         ds_thong_bao = services.lay_danh_sach_thong_bao(lop)
         ds_yeu_cau_vang = services.lay_danh_sach_yeu_cau_vang(request.current_user, lop)
+        if co_quyen_dang:
+            ds_yeu_cau_vang = ds_yeu_cau_vang.filter(trangThai='cho_duyet')
         so_don_vang_cho_duyet = ds_yeu_cau_vang.filter(trangThai='cho_duyet').count()
+        so_don_vang_hien_thi = ds_yeu_cau_vang.count()
+        hien_tat_ca_don_vang = (
+            request.current_user.vaiTro == 'sinh_vien'
+            and request.GET.get('xem_them_don_vang') == '1'
+        )
+        if request.current_user.vaiTro == 'sinh_vien':
+            ds_yeu_cau_vang = list(
+                ds_yeu_cau_vang if hien_tat_ca_don_vang else ds_yeu_cau_vang[:3]
+            )
+        ds_da_duyet_qs = (
+            services.lay_danh_sach_yeu_cau_vang_da_duyet(lop)
+            if co_quyen_dang else None
+        )
+        so_don_vang_da_duyet = (
+            ds_da_duyet_qs.count() if ds_da_duyet_qs is not None else 0
+        )
+        hien_tat_ca_da_duyet = (
+            co_quyen_dang and request.GET.get('xem_them_da_duyet') == '1'
+        )
+        ds_yeu_cau_vang_da_duyet = (
+            list(ds_da_duyet_qs if hien_tat_ca_da_duyet else ds_da_duyet_qs[:2])
+            if ds_da_duyet_qs is not None else []
+        )
         so_muc_vua_xem = services.danh_dau_lop_da_xem(
             request.current_user,
             ds_thong_bao,
@@ -157,6 +182,11 @@ class ThongBaoLopView(ActiveSessionMixin, View):
             'ds_thong_bao': ds_thong_bao,
             'ds_yeu_cau_vang': ds_yeu_cau_vang,
             'so_don_vang_cho_duyet': so_don_vang_cho_duyet,
+            'so_don_vang_hien_thi': so_don_vang_hien_thi,
+            'hien_tat_ca_don_vang': hien_tat_ca_don_vang,
+            'ds_yeu_cau_vang_da_duyet': ds_yeu_cau_vang_da_duyet,
+            'so_don_vang_da_duyet': so_don_vang_da_duyet,
+            'hien_tat_ca_da_duyet': hien_tat_ca_da_duyet,
             **so_muc_vua_xem,
             'ds_lop_cua_toi': self._get_ds_lop_cua_toi(request.current_user),
         })
@@ -216,6 +246,9 @@ class GuiYeuCauVangView(ActiveSessionMixin, View):
                 request.POST.get('ly_do')
             )
             messages.success(request, "Đã gửi đơn xin vắng mặt tới giảng viên!")
+        except ValidationError as e:
+            for error in e.messages:
+                messages.error(request, error)
         except Exception as e:
             messages.error(request, str(e))
         return redirect('class_ops:thong_bao_lop', ma_lop_hoc_phan=ma_lop_hoc_phan)

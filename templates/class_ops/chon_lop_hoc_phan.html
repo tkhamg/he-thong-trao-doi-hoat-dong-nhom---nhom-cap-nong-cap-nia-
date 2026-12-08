@@ -32,9 +32,11 @@
               </p>
               <div class="d-flex flex-wrap gap-2 mb-4">
                 {% if current_user.vaiTro == 'giang_vien' %}
-                  <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">
-                    <i class="bi bi-hourglass-split me-1"></i>{{ lop.so_don_vang }} đơn chờ duyệt
-                  </span>
+                  {% if lop.so_don_vang_cho_duyet %}
+                    <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">
+                      <i class="bi bi-hourglass-split me-1"></i>{{ lop.so_don_vang_cho_duyet }} đơn chờ duyệt
+                    </span>
+                  {% endif %}
                 {% else %}
                   {% if lop.so_thong_bao_chua_doc %}
                     <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">
@@ -48,7 +50,7 @@
                   {% endif %}
                   {% if current_user.vaiTro == 'sinh_vien' and not lop.so_thong_bao %}
                     <span class="small text-muted">Chưa có thông báo từ giảng viên.</span>
-                  {% elif current_user.vaiTro != 'sinh_vien' and not lop.so_thong_bao and not lop.so_don_vang and not lop.so_don_vang_chua_xem %}
+                  {% elif current_user.vaiTro == 'quan_tri_vien' and not lop.so_thong_bao and not lop.so_don_vang and not lop.so_don_vang_chua_xem %}
                     <span class="small text-muted">Chưa có thông báo hoặc đơn xin vắng.</span>
                   {% endif %}
                 {% endif %}

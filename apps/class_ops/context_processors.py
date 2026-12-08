@@ -16,7 +16,8 @@ def class_ops_notification_counts(request):
         'class_ops_absence_count': 0,
     }
     for lop in ds_lop:
-        totals['class_ops_announcement_count'] += lop.so_thong_bao_chua_doc
+        if user.vaiTro != 'giang_vien':
+            totals['class_ops_announcement_count'] += lop.so_thong_bao_chua_doc
         totals['class_ops_absence_count'] += lop.so_don_vang_chua_xem
     totals['class_ops_notification_total'] = (
         totals['class_ops_announcement_count'] + totals['class_ops_absence_count']

@@ -160,6 +160,8 @@ class CourseOperationsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'thông báo · đã xem')
         self.assertContains(response, '1 đơn chờ duyệt')
+        self.assertNotContains(response, '0 đơn chờ duyệt')
+        self.assertContains(response, 'bg-warning-subtle text-warning-emphasis')
         self.assertEqual(response.context['class_ops_announcement_count'], 0)
         self.assertEqual(response.context['class_ops_absence_count'], 1)
         self.assertEqual(response.context['class_ops_notification_total'], 1)
@@ -313,6 +315,13 @@ class CourseOperationsTests(TestCase):
             ngayVang=date(2026, 12, 12),
             lyDo='Đơn cần giảng viên xem',
         )
+        YeuCauVangMat.objects.create(
+            maLopHocPhan=self.course_one,
+            maSinhVien=self.other_student_profile,
+            ngayVang=date(2026, 12, 13),
+            lyDo='Đơn đã xử lý',
+            trangThai='chap_nhan',
+        )
         self.login_as(self.teacher)
 
         before_open = self.client.get(reverse('class_ops:thong_bao_tong_quan'))
@@ -322,12 +331,101 @@ class CourseOperationsTests(TestCase):
             kwargs={'ma_lop_hoc_phan': self.course_one.pk},
         ))
 
-        self.assertContains(opened, 'Đã đánh dấu 0 thông báo và 1 đơn xin vắng là đã xem.')
+        self.assertContains(opened, 'Đã đánh dấu 1 đơn xin vắng chờ duyệt là đã xem.')
+        self.assertNotContains(opened, 'thông báo · đã xem')
+        self.assertContains(opened, 'bg-warning-subtle text-warning-emphasis')
+        self.assertNotContains(opened, 'Đơn đã xử lý')
+        self.assertContains(opened, 'Đơn cần giảng viên xem')
+        self.assertContains(opened, 'Đơn xin vắng đã duyệt')
+        self.assertContains(opened, 'SV002')
         self.assertEqual(opened.context['class_ops_notification_total'], 0)
         self.assertTrue(YeuCauVangMatDaXem.objects.filter(
             maTaiKhoan=self.teacher,
             maYeuCau__maLopHocPhan=self.course_one,
         ).exists())
+
+    def test_teacher_without_pending_absences_does_not_see_absence_panel(self):
+        notice = ThongBao.objects.create(
+            maLopHocPhan=self.course_one,
+            nguoiDang=self.teacher_profile,
+            tieuDe='Thông báo của giảng viên',
+            noiDung='Nội dung.',
+        )
+        YeuCauVangMat.objects.create(
+            maLopHocPhan=self.course_one,
+            maSinhVien=self.student_profile,
+            ngayVang=date(2026, 12, 12),
+            lyDo='Đơn đã được xử lý',
+            trangThai='chap_nhan',
+        )
+        self.login_as(self.teacher)
+
+        response = self.client.get(reverse(
+            'class_ops:thong_bao_lop',
+            kwargs={'ma_lop_hoc_phan': self.course_one.pk},
+        ))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Đơn xin vắng chờ duyệt')
+        self.assertNotContains(response, 'Đơn đã được xử lý')
+        self.assertNotContains(response, 'thông báo · đã xem')
+        self.assertEqual(response.context['class_ops_notification_total'], 0)
+        self.assertFalse(ThongBaoDaDoc.objects.filter(
+            maTaiKhoan=self.teacher,
+            maThongBao=notice,
+        ).exists())
+
+    def test_teacher_approved_absences_show_two_latest_with_expand_control(self):
+        third_student = self.create_account(
+            'sinh_vien',
+            'third-student@example.edu',
+            'SV003',
+            'Sinh viên C',
+        )
+        third_student_profile = HoSoSinhVien.objects.get(maTaiKhoan=third_student)
+        latest_approval = timezone.now().replace(second=0, microsecond=0)
+        approvals = [
+            YeuCauVangMat.objects.create(
+                maLopHocPhan=self.course_one,
+                maSinhVien=profile,
+                ngayVang=date(2026, 12, 12 + index),
+                lyDo=f'Đơn đã xử lý {index}',
+                trangThai='chap_nhan',
+                nguoiDuyet=self.teacher_profile,
+                ngayDuyet=latest_approval - timedelta(hours=index),
+            )
+            for index, profile in enumerate([
+                self.student_profile,
+                self.other_student_profile,
+                third_student_profile,
+            ])
+        ]
+        self.login_as(self.teacher)
+        class_url = reverse(
+            'class_ops:thong_bao_lop',
+            kwargs={'ma_lop_hoc_phan': self.course_one.pk},
+        )
+
+        recent = self.client.get(class_url)
+
+        self.assertEqual(
+            [item.pk for item in recent.context['ds_yeu_cau_vang_da_duyet']],
+            [approvals[0].pk, approvals[1].pk],
+        )
+        self.assertEqual(recent.context['so_don_vang_da_duyet'], 3)
+        self.assertContains(recent, 'Xem thêm 1 đơn')
+        self.assertNotContains(recent, 'SV003')
+        expected_timestamp = timezone.localtime(latest_approval).strftime('%d/%m/%Y %H:%M')
+        self.assertContains(recent, expected_timestamp)
+
+        expanded = self.client.get(f'{class_url}?xem_them_da_duyet=1')
+
+        self.assertEqual(
+            [item.pk for item in expanded.context['ds_yeu_cau_vang_da_duyet']],
+            [item.pk for item in approvals],
+        )
+        self.assertContains(expanded, 'SV003')
+        self.assertContains(expanded, 'Thu gọn danh sách')
 
     def test_teacher_does_not_track_their_own_announcements_as_unread(self):
         ThamGiaLop.objects.create(
@@ -535,6 +633,86 @@ class CourseOperationsTests(TestCase):
             maSinhVien=self.student_profile,
             ngayVang=yesterday,
         ).exists())
+
+    def test_student_absence_history_shows_three_latest_and_can_expand(self):
+        ThamGiaLop.objects.create(
+            maLopHocPhan=self.course_one,
+            maSinhVien=self.student_profile,
+            trangThai='da_duyet',
+        )
+        requests = [
+            YeuCauVangMat.objects.create(
+                maLopHocPhan=self.course_one,
+                maSinhVien=self.student_profile,
+                ngayVang=timezone.localdate() + timedelta(days=days),
+                lyDo=f'Lý do {index}',
+            )
+            for index, days in enumerate([15, 17, 12, 22, 10])
+        ]
+        self.login_as(self.student)
+        class_url = reverse(
+            'class_ops:thong_bao_lop',
+            kwargs={'ma_lop_hoc_phan': self.course_one.pk},
+        )
+
+        recent = self.client.get(class_url)
+
+        self.assertEqual(recent.context['so_don_vang_hien_thi'], 5)
+        self.assertEqual(
+            [item.pk for item in recent.context['ds_yeu_cau_vang']],
+            [item.pk for item in reversed(requests[2:])],
+        )
+        self.assertContains(recent, 'Xem thêm 2 đơn')
+        self.assertContains(recent, 'Lý do 4')
+        self.assertNotContains(recent, 'Lý do 1')
+
+        expanded = self.client.get(f'{class_url}?xem_them_don_vang=1')
+
+        self.assertEqual(
+            [item.pk for item in expanded.context['ds_yeu_cau_vang']],
+            [item.pk for item in reversed(requests)],
+        )
+        self.assertContains(expanded, 'Lý do 1')
+        self.assertContains(expanded, 'Thu gọn danh sách')
+
+    def test_duplicate_absence_submission_shows_readable_danger_alert(self):
+        ThamGiaLop.objects.create(
+            maLopHocPhan=self.course_one,
+            maSinhVien=self.student_profile,
+            trangThai='da_duyet',
+        )
+        duplicate_date = timezone.localdate() + timedelta(days=2)
+        YeuCauVangMat.objects.create(
+            maLopHocPhan=self.course_one,
+            maSinhVien=self.student_profile,
+            ngayVang=duplicate_date,
+            lyDo='Đơn đã tồn tại',
+        )
+        self.login_as(self.student)
+        leave_url = reverse(
+            'class_ops:gui_xin_vang',
+            kwargs={'ma_lop_hoc_phan': self.course_one.pk},
+        )
+
+        response = self.client.post(leave_url, {
+            'ngay_vang': duplicate_date.isoformat(),
+            'ly_do': 'Gửi lại cùng ngày.',
+        }, follow=True)
+
+        self.assertContains(
+            response,
+            f'Bạn đã gửi đơn xin vắng cho ngày {duplicate_date} trong lớp này rồi.',
+        )
+        self.assertContains(response, 'alert-danger')
+        self.assertNotContains(response, "['")
+        self.assertEqual(
+            YeuCauVangMat.objects.filter(
+                maLopHocPhan=self.course_one,
+                maSinhVien=self.student_profile,
+                ngayVang=duplicate_date,
+            ).count(),
+            1,
+        )
 
     def test_student_cannot_open_an_unapproved_course(self):
         self.login_as(self.student)
