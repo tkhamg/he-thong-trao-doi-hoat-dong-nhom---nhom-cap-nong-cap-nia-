@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}EDUGroup - Hệ thống Hỗ trợ Học nhóm UED{% endblock %}</title>
+    <!-- Bootstrap 5.3 CSS & Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --sidebar-width: 280px;
+            --primary-color: #0d6efd;
+            --primary-soft: rgba(13, 110, 253, 0.1);
+            --bg-body: #f4f7fb;
+            --sidebar-bg: #ffffff;
+            --border-color: #e6ebf2;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+
+        /* Layout khung chính */
+        .app-wrapper {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar cố định bên trái */
+        .app-sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1030;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.25s ease-in-out;
+        }
+
+        .sidebar-brand {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            text-decoration: none;
+        }
+
+        .brand-logo-box {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0d6efd, #0043a8);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            box-shadow: 0 4px 10px rgba(13, 110, 253, 0.25);
+        }
+
+        .sidebar-menu {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem 0.9rem;
+        }
+
+        .sidebar-menu::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar-menu::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+
+        .menu-section-title {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #94a3b8;
+            padding: 0.75rem 0.75rem 0.35rem;
+        }
+
+        .nav-item-custom {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.6rem 0.75rem;
+            margin-bottom: 0.25rem;
+            border-radius: 12px;
+            color: #475569;
+            font-weight: 500;
+            font-size: 0.9rem;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .nav-item-custom:hover {
+            background-color: #f1f5f9;
+            color: var(--primary-color);
+        }
+
+        .nav-item-custom.active {
+            background-color: var(--primary-soft);
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+
+        /* Khung Icon bo góc thẩm mỹ */
+        .icon-box {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
+        }
+
+        /* Màu sắc từng nhóm icon bo góc */
+        .icon-blue   { background-color: #e0f2fe; color: #0284c7; }
+        .icon-indigo { background-color: #e0e7ff; color: #4338ca; }
+        .icon-green  { background-color: #dcfce7; color: #15803d; }
+        .icon-amber  { background-color: #fef3c7; color: #b45309; }
+        .icon-rose   { background-color: #ffe4e6; color: #be123c; }
+        .icon-purple { background-color: #f3e8ff; color: #7e22ce; }
+        .icon-slate  { background-color: #f1f5f9; color: #475569; }
+        .icon-teal   { background-color: #ccfbf1; color: #0f766e; }
+
+        .nav-item-custom.active .icon-box {
+            background-color: var(--primary-color);
+            color: #ffffff;
+            box-shadow: 0 3px 8px rgba(13, 110, 253, 0.3);
+        }
+
+        /* Khu vực tài khoản ở đáy Sidebar */
+        .sidebar-footer {
+            padding: 1rem;
+            border-top: 1px solid var(--border-color);
+            background-color: #fafbfd;
+        }
+
+        /* Vùng nội dung chính bên phải */
+        .app-main {
+            flex: 1;
+            margin-left: var(--sidebar-width);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        /* Topbar thanh mảnh phía trên nội dung */
+        .app-topbar {
+            height: 64px;
+            background-color: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 1.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+        }
+
+        .content-container {
+            padding: 1.75rem;
+            flex: 1;
+        }
+
+        /* Responsive cho màn hình nhỏ */
+        @media (max-width: 991.98px) {
+            .app-sidebar {
+                transform: translateX(-100%);
+            }
+            .app-sidebar.show {
+                transform: translateX(0);
+            }
+            .app-main {
+                margin-left: 0;
+            }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<div class="app-wrapper">
+
+    {% if request.current_user or current_user or nguoi_dung or request.session.ma_phien %}
+    <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) ==================== -->
+    <aside class="app-sidebar" id="appSidebar">
+        <!-- Logo & Tên hệ thống -->
+        <a href="/" class="sidebar-brand">
+            <div class="brand-logo-box">
+                <i class="bi bi-mortarboard-fill"></i>
+            </div>
+            <div>
+                <div class="fw-bold text-dark lh-1 fs-5">EDUGroup</div>
+                <small class="text-muted" style="font-size: 0.72rem;">ĐH Sư phạm – ĐH Đà Nẵng</small>
+            </div>
+        </a>
+
+        <!-- Danh sách Menu -->
+        <div class="sidebar-menu">
+
+            {% if request.current_user.vaiTro == 'quan_tri_vien' or current_user.vaiTro == 'quan_tri_vien' or nguoi_dung.vaiTro == 'quan_tri_vien' or '/quan-tri/' in request.path %}
+                <!-- ===== QUẢN TRỊ VIÊN ===== -->
+                <div class="menu-section-title">Quản trị hệ thống</div>
+                <a href="/quan-tri/" class="nav-item-custom {% if request.path == '/quan-tri/' %}active{% endif %}">
+                    <span class="icon-box icon-blue"><i class="bi bi-speedometer2"></i></span>
+                    <span>Thống kê tổng quan</span>
+                </a>
+                <a href="/quan-tri/tai-khoan/" class="nav-item-custom {% if 'tai-khoan' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-indigo"><i class="bi bi-person-lines-fill"></i></span>
+                    <span>Quản lý tài khoản</span>
+                </a>
+                <a href="/quan-tri/vai-tro/" class="nav-item-custom {% if 'vai-tro' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-purple"><i class="bi bi-person-gear"></i></span>
+                    <span>Phân quyền & Vai trò</span>
+                </a>
+
+                <div class="menu-section-title">Quản lý đào tạo</div>
+                <a href="/quan-tri/lop-hoc-phan/" class="nav-item-custom {% if 'lop-hoc-phan' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-teal"><i class="bi bi-journal-bookmark-fill"></i></span>
+                    <span>Lớp học phần</span>
+                </a>
+                <a href="/quan-tri/nhom/" class="nav-item-custom {% if '/nhom/' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-indigo"><i class="bi bi-people-fill"></i></span>
+                    <span>Nhóm học tập</span>
+                </a>
+
+                <div class="menu-section-title">Giám sát hệ thống</div>
+                <a href="/quan-tri/thong-bao/" class="nav-item-custom {% if 'thong-bao' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-amber"><i class="bi bi-megaphone-fill"></i></span>
+                    <span>Thông báo & Đơn vắng</span>
+                    {% if class_ops_notification_total %}
+                    <span class="badge rounded-pill bg-danger ms-auto"
+                          {% if request.current_user.vaiTro == 'sinh_vien' %}
+                          title="{{ class_ops_announcement_count }} thông báo chưa xem"
+                          aria-label="{{ class_ops_announcement_count }} thông báo chưa xem">
+                          {% else %}
+                          title="{{ class_ops_announcement_count }} thông báo chưa xem; {{ class_ops_absence_count }} đơn xin vắng chưa xem"
+                          aria-label="{{ class_ops_announcement_count }} thông báo chưa xem và {{ class_ops_absence_count }} đơn xin vắng chưa xem">
+                          {% endif %}
+                        {{ class_ops_notification_total }}
+                    </span>
+                    {% endif %}
+                </a>
+                <a href="/quan-tri/nhat-ky/" class="nav-item-custom {% if 'nhat-ky' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-slate"><i class="bi bi-shield-lock-fill"></i></span>
+                    <span>Nhật ký hoạt động</span>
+                </a>
+
+                <div class="menu-section-title">Cá nhân</div>
+                <a href="#" class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-slate"><i class="bi bi-person-vcard-fill"></i></span>
+                    <span>Hồ sơ cá nhân</span>
+                </a>
+
+            {% else %}
+                <!-- ===== GIẢNG VIÊN & SINH VIÊN ===== -->
+                <div class="menu-section-title">Học tập & Giảng dạy</div>
+                <a href="{% if request.current_user.vaiTro == 'giang_vien' or current_user.vaiTro == 'giang_vien' or nguoi_dung.vaiTro == 'giang_vien' or '/giang-vien/' in request.path %}/courses/giang-vien/lop-hoc-phan/{% else %}/courses/sinh-vien/tham-gia-lop/{% endif %}"
+                   class="nav-item-custom {% if '/courses/' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-teal"><i class="bi bi-journal-bookmark-fill"></i></span>
+                    <span>Lớp học phần</span>
+                </a>
+                <a href="{% url 'groups:index' %}" class="nav-item-custom {% if '/groups/' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-indigo"><i class="bi bi-people-fill"></i></span>
+                    <span>Nhóm học tập</span>
+                </a>
+
+                <div class="menu-section-title">Không gian làm việc</div>
+                <a href="{% url 'kanban:danh_sach' %}" class="nav-item-custom {% if '/kanban/' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-green"><i class="bi bi-kanban-fill"></i></span>
+                    <span>Bảng Kanban</span>
+                </a>
+                <a href="{% url 'collaboration:danh_sach' %}" class="nav-item-custom {% if '/collaboration/' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-purple"><i class="bi bi-chat-square-text-fill"></i></span>
+                    <span>Thảo luận & Tài liệu</span>
+                </a>
+
+                <div class="menu-section-title">Lớp học & Kết quả</div>
+                <a href="/thong-bao/" class="nav-item-custom {% if 'thong-bao' in request.path or 'vang' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-amber"><i class="bi bi-megaphone-fill"></i></span>
+                    <span>Thông báo & Đơn vắng</span>
+                    {% if class_ops_notification_total %}
+                    <span class="badge rounded-pill bg-danger ms-auto"
+                          {% if request.current_user.vaiTro == 'sinh_vien' %}
+                          title="{{ class_ops_announcement_count }} thông báo chưa xem"
+                          aria-label="{{ class_ops_announcement_count }} thông báo chưa xem">
+                          {% else %}
+                          title="{{ class_ops_announcement_count }} thông báo chưa xem; {{ class_ops_absence_count }} đơn xin vắng chưa xem"
+                          aria-label="{{ class_ops_announcement_count }} thông báo chưa xem và {{ class_ops_absence_count }} đơn xin vắng chưa xem">
+                          {% endif %}
+                        {{ class_ops_notification_total }}
+                    </span>
+                    {% endif %}
+                </a>
+                <a href="/danh-gia/" class="nav-item-custom {% if 'danh-gia' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-rose"><i class="bi bi-award-fill"></i></span>
+                    <span>Đánh giá đóng góp</span>
+                </a>
+
+                <div class="menu-section-title">Cá nhân</div>
+                <a href="{% if request.current_user.vaiTro == 'giang_vien' or current_user.vaiTro == 'giang_vien' or nguoi_dung.vaiTro == 'giang_vien' %}{% url 'accounts:profile_gv' %}{% else %}{% url 'accounts:profile_sv' %}{% endif %}"
+                   class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-slate"><i class="bi bi-person-vcard-fill"></i></span>
+                    <span>Hồ sơ cá nhân</span>
+                </a>
+            {% endif %}
+
+        </div>
+
+        <!-- Thông tin người dùng & Nút đăng xuất ở đáy Sidebar -->
+        <div class="sidebar-footer">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2 overflow-hidden">
+                    <div class="icon-box icon-blue fw-bold">
+                        <i class="bi bi-person-fill"></i>
+                    </div>
+                    <div class="text-truncate">
+                        <div class="fw-semibold small text-dark text-truncate">
+                            {% if request.current_user %}{{ request.current_user.hoTen }}
+                            {% elif current_user %}{{ current_user.hoTen }}
+                            {% elif nguoi_dung %}{{ nguoi_dung.hoTen }}
+                            {% else %}Người dùng{% endif %}
+                        </div>
+                        {% if request.current_user.vaiTro == 'quan_tri_vien' or current_user.vaiTro == 'quan_tri_vien' or nguoi_dung.vaiTro == 'quan_tri_vien' or '/quan-tri/' in request.path %}
+                            <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" style="font-size: 0.68rem;">Quản trị viên</span>
+                        {% elif request.current_user.vaiTro == 'giang_vien' or current_user.vaiTro == 'giang_vien' or nguoi_dung.vaiTro == 'giang_vien' or '/giang-vien/' in request.path %}
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.68rem;">Giảng viên</span>
+                        {% else %}
+                            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle" style="font-size: 0.68rem;">Sinh viên</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <form method="post" action="{% url 'accounts:logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-3" title="Đăng xuất hệ thống">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </aside>
+    {% endif %}
+
+    <!-- ==================== VÙNG NỘI DUNG CHÍNH BÊN PHẢI ==================== -->
+    <div class="app-main" {% if not request.current_user and not current_user and not nguoi_dung and not request.session.ma_phien %}style="margin-left: 0;"{% endif %}>
+        {% if request.current_user or current_user or nguoi_dung or request.session.ma_phien %}
+        <!-- Thanh Topbar phía trên -->
+        <header class="app-topbar">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-light border d-lg-none rounded-3" type="button" onclick="toggleSidebar()">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <div class="d-none d-sm-flex align-items-center gap-2 text-muted small">
+                    <i class="bi bi-calendar3 text-primary"></i>
+                    <span>Học kỳ hiện tại: <strong class="text-dark">HK1 2026-2027</strong></span>
+                </div>
+            </div>
+        </header>
+        {% endif %}
+
+        <!-- Khung hiển thị nội dung từng trang -->
+        <main class="content-container">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function toggleSidebar() {
+        document.getElementById('appSidebar').classList.toggle('show');
+    }
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

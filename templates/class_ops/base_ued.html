@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}UED • Trao đổi nhóm học phần{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-[#F8FAFC] flex flex-col font-sans text-slate-800">
+
+  <!-- TOPBAR: Tự động đổi màu theo vai trò giống file Excel -->
+  <header class="h-14 px-6 flex items-center justify-between text-white shadow-sm
+    {% if current_user.vaiTro == 'quan_tri_vien' %}bg-[#6D28D9]
+    {% elif current_user.vaiTro == 'giang_vien' %}bg-[#15803D]
+    {% else %}bg-[#1D4ED8]{% endif %}">
+    <div class="font-bold text-base tracking-wide">UED • Trao đổi nhóm học phần</div>
+    <div class="flex items-center gap-4 text-sm">
+      <div class="hidden md:flex items-center gap-1.5 bg-black/20 px-2.5 py-1 rounded text-xs">
+        <span>Đổi vai trò test:</span>
+        <a href="{% url 'class_ops:dev_switch_role' 'sinh_vien' %}" class="underline hover:text-amber-200">SV</a> |
+        <a href="{% url 'class_ops:dev_switch_role' 'giang_vien' %}" class="underline hover:text-amber-200">GV</a> |
+        <a href="{% url 'class_ops:dev_switch_role' 'quan_tri_vien' %}" class="underline hover:text-amber-200">Admin</a>
+      </div>
+      <div class="font-medium">{{ current_user.hoTen }} ▾</div>
+    </div>
+  </header>
+
+  <div class="flex flex-1">
+    <aside class="w-60 bg-white border-r border-slate-200 p-4 space-y-1.5 shrink-0">
+      {% block sidebar %}{% endblock %}
+    </aside>
+
+    <main class="flex-1 p-6 max-w-7xl">
+      {% if messages %}
+        <div class="mb-4 space-y-2">
+          {% for message in messages %}
+            <div class="px-4 py-3 rounded-lg text-sm font-medium border
+              {% if message.tags == 'error' %}bg-red-50 text-red-700 border-red-200
+              {% elif message.tags == 'warning' %}bg-amber-50 text-amber-800 border-amber-200
+              {% else %}bg-emerald-50 text-emerald-700 border-emerald-200{% endif %}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

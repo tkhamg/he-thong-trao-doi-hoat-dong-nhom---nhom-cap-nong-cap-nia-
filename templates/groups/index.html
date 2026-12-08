@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Nhóm học tập - EDUGroup{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h3 class="fw-bold text-dark mb-1">Nhóm học tập của tôi</h3>
+      <p class="text-muted mb-0">Chọn lớp học phần bên dưới để xem danh sách, tạo hoặc tham gia nhóm học tập</p>
+    </div>
+  </div>
+
+  {% if ds_lop %}
+    <div class="row g-3">
+      {% for lop in ds_lop %}
+        <div class="col-md-6 col-lg-4">
+          <div class="card h-100 shadow-sm border-0 rounded-4">
+            <div class="card-body d-flex flex-column justify-content-between p-4">
+              <div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <span class="badge bg-primary-subtle text-primary fw-semibold px-2 py-1">
+                    {{ lop.kyHieuLop }}
+                  </span>
+                  <span class="badge bg-light text-secondary border">
+                    {{ lop.nhomhoctap_set.count }} nhóm
+                  </span>
+                </div>
+
+                <h5 class="card-title fw-bold text-dark mb-2">{{ lop.tenLopHocPhan }}</h5>
+
+                <ul class="list-unstyled text-muted small mb-4">
+                  <li class="mb-1">
+                    <i class="bi bi-calendar3 me-1 text-primary"></i>
+                    <strong>Học kỳ:</strong> {{ lop.maHocKy.tenHocKy }}
+                  </li>
+                  <li>
+                    <i class="bi bi-person-badge me-1 text-primary"></i>
+                    <strong>Giảng viên:</strong> {{ lop.maGiangVien.maTaiKhoan.hoTen }}
+                  </li>
+                </ul>
+              </div>
+
+              <div class="d-flex flex-column gap-2">
+                <a href="{% url 'groups:danh_sach_nhom' ma_lop=lop.maLopHocPhan %}" class="btn btn-primary w-100 fw-semibold rounded-3">
+                  <i class="bi bi-people-fill me-1"></i> Xem &amp; Chọn nhóm học tập
+                </a>
+
+                {% if la_giang_vien %}
+                  <button type="button" class="btn btn-outline-primary w-100 fw-semibold rounded-3"
+                          data-bs-toggle="modal" data-bs-target="#modalTaoNhom_{{ lop.maLopHocPhan }}">
+                    <i class="bi bi-plus-circle me-1"></i> Tạo nhóm học tập mới
+                  </button>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {% if la_giang_vien %}
+        <div class="modal fade" id="modalTaoNhom_{{ lop.maLopHocPhan }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <form method="post" action="{% url 'groups:tao_nhom' ma_lop=lop.maLopHocPhan %}" class="modal-content border-0 shadow rounded-4">
+              {% csrf_token %}
+              <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Tạo nhóm học tập - {{ lop.kyHieuLop }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <label class="form-label fw-semibold">Tên nhóm học tập <span class="text-danger">*</span></label>
+                <input type="text" name="ten_nhom" class="form-control" placeholder="Ví dụ: Nhóm 01 - Cặp Nồng Cặp Nia" required>
+                <div class="form-text mt-2">
+                  <i class="bi bi-info-circle text-primary me-1"></i>
+                  Tự động khởi tạo sẵn <strong>Bảng Kanban</strong> gồm 3 cột (<em>Cần làm, Đang làm, Hoàn thành</em>).
+                </div>
+              </div>
+              <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary fw-semibold">Tạo nhóm &amp; Bảng Kanban</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body text-center py-5">
+        <div class="icon-box icon-indigo mx-auto mb-3" style="width: 48px; height: 48px; font-size: 1.4rem;">
+          <i class="bi bi-people-fill"></i>
+        </div>
+        <h5 class="fw-bold text-dark mb-2">Chưa có lớp học phần nào</h5>
+        <p class="text-muted mb-0">Bạn chưa tham gia hoặc phụ trách lớp học phần nào trong học kỳ này.</p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

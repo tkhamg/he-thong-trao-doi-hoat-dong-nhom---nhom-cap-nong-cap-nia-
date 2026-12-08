@@ -196,11 +196,18 @@ class NhomHocTap(models.Model):
     maNhom = models.BigAutoField(primary_key=True)
     maLopHocPhan = models.ForeignKey(LopHocPhan, on_delete=models.RESTRICT, db_column='maLopHocPhan')
     tenNhom = models.CharField(max_length=120)
+    soThanhVienToiDa = models.PositiveSmallIntegerField(default=6)
     luuTru = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'nhomhoctap'
         unique_together = (('maNhom', 'maLopHocPhan'), ('maLopHocPhan', 'tenNhom'))
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(soThanhVienToiDa__gte=2) & Q(soThanhVienToiDa__lte=15),
+                name='chk_nhom_sothanhvientoida'
+            )
+        ]
 
 
 class ThanhVienNhom(models.Model):
@@ -213,6 +220,12 @@ class ThanhVienNhom(models.Model):
     class Meta:
         db_table = 'thanhviennhom'
         unique_together = (('maNhom', 'maSinhVien'),)
+        constraints = [
+            models.UniqueConstraint(
+                fields=('maLopHocPhan', 'maSinhVien'),
+                name='uniq_member_per_course',
+            ),
+        ]
 
 
 # ==========================================
@@ -364,6 +377,59 @@ class YeuCauVangMat(models.Model):
     class Meta:
         db_table = 'yeucauvangmat'
         unique_together = (('maLopHocPhan', 'maSinhVien', 'ngayVang'),)
+
+
+class ThongBaoDaDoc(models.Model):
+    maThongBaoDaDoc = models.BigAutoField(primary_key=True)
+    maTaiKhoan = models.ForeignKey(
+        TaiKhoan,
+        on_delete=models.CASCADE,
+        db_column='maTaiKhoan',
+        related_name='thong_bao_da_doc',
+    )
+    maThongBao = models.ForeignKey(
+        ThongBao,
+        on_delete=models.CASCADE,
+        db_column='maThongBao',
+        related_name='luot_xem',
+    )
+    ngayDoc = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'thongbaodadoc'
+        constraints = [
+            models.UniqueConstraint(
+                fields=('maTaiKhoan', 'maThongBao'),
+                name='uq_tb_read_user_notice',
+            ),
+        ]
+
+
+class YeuCauVangMatDaXem(models.Model):
+    maYeuCauDaXem = models.BigAutoField(primary_key=True)
+    maTaiKhoan = models.ForeignKey(
+        TaiKhoan,
+        on_delete=models.CASCADE,
+        db_column='maTaiKhoan',
+        related_name='don_vang_da_xem',
+    )
+    maYeuCau = models.ForeignKey(
+        YeuCauVangMat,
+        on_delete=models.CASCADE,
+        db_column='maYeuCau',
+        related_name='luot_xem',
+    )
+    trangThaiDaXem = models.CharField(max_length=20, choices=YeuCauVangMat.TRANG_THAI_CHOICES)
+    ngayDoc = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'yeucauvangmatdaxem'
+        constraints = [
+            models.UniqueConstraint(
+                fields=('maTaiKhoan', 'maYeuCau'),
+                name='uq_absence_read_user_request',
+            ),
+        ]
 
 
 class DanhGiaDongGop(models.Model):
