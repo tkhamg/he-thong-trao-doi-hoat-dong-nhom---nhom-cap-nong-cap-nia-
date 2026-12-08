@@ -1,235 +1,540 @@
 ﻿{% extends "base.html" %}
 
-{% block title %}Phòng Thảo luận & Tài liệu - EDUGroup{% endblock %}
+{% block title %}
+    {% if loai_phong == 'LOP_HOC_PHAN' %}{{ doi_tuong.tenLopHocPhan }}{% else %}{{ doi_tuong.tenNhom }}{% endif %} - EDUGroup
+{% endblock %}
 
 {% block extra_css %}
 <style>
-    .edu-card {
+    /* ===== Header kênh & Tabs ===== */
+    .teams-channel-bar {
         background: #ffffff;
-        border: 1px solid #e6ebf2;
+        border: 1px solid #e2e8f0;
         border-radius: 14px;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
-        padding: 22px;
+        padding: 14px 22px 0 22px;
+        margin-bottom: 18px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
     }
-    .edu-card-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding-bottom: 14px;
-        margin-bottom: 16px;
-        border-bottom: 1px solid #f1f5f9;
-    }
-    .edu-card-title {
-        color: #0d6efd;
+    .teams-channel-badge {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        background: #2563eb;
+        color: #ffffff;
         font-weight: 700;
-        font-size: 1.05rem;
-        margin: 0;
-    }
-    .chat-container {
-        height: 440px;
-        overflow-y: auto;
-        padding: 8px 6px;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-    }
-    .msg-wrapper { display: flex; flex-direction: column; max-width: 78%; }
-    .msg-wrapper.mine { align-self: flex-end; align-items: flex-end; }
-    .msg-wrapper.other { align-self: flex-start; align-items: flex-start; }
-    .msg-meta { font-size: 0.75rem; color: #64748b; margin-bottom: 4px; }
-    .msg-bubble {
-        padding: 10px 14px;
-        border-radius: 12px;
         font-size: 0.9rem;
-        line-height: 1.45;
-        word-break: break-word;
-    }
-    .msg-wrapper.other .msg-bubble {
-        background: #f1f5f9;
-        color: #1e293b;
-        border-bottom-left-radius: 4px;
-    }
-    .msg-wrapper.mine .msg-bubble {
-        background: #0d6efd;
-        color: #fff;
-        border-bottom-right-radius: 4px;
-    }
-    .doc-item {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 12px 14px;
-        border: 1px solid #f1f5f9;
-        border-radius: 12px;
-        margin-bottom: 10px;
-        background: #fafbfd;
-    }
-    .doc-icon-box {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        background: #f3e8ff;
-        color: #7e22ce;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.1rem;
+    }
+    .teams-tabs {
+        display: flex;
+        gap: 24px;
+        margin-top: 12px;
+        border-bottom: none;
+    }
+    .teams-tabs .nav-link {
+        border: none;
+        background: none;
+        color: #64748b;
+        font-weight: 600;
+        font-size: 0.92rem;
+        padding: 8px 4px 12px 4px;
+        border-bottom: 3px solid transparent;
+        border-radius: 0;
+    }
+    .teams-tabs .nav-link:hover { color: #1e293b; }
+    .teams-tabs .nav-link.active {
+        color: #0084ff;
+        border-bottom-color: #0084ff;
+        background: none;
+    }
+
+    /* ===== Khung chat kiểu Messenger ===== */
+    .messenger-box {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        display: flex;
+        flex-direction: column;
+        height: clamp(440px, calc(100vh - 290px), 720px);
+        overflow: hidden;
+    }
+    .messenger-header {
+        padding: 10px 18px;
+        border-bottom: 1px solid #eef0f3;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .mh-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #0084ff, #44bec7);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         flex-shrink: 0;
+    }
+    .mh-title { font-weight: 700; font-size: 0.97rem; color: #050505; line-height: 1.2; }
+    .mh-sub { font-size: 0.78rem; color: #65676b; }
+
+    .messenger-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        overscroll-behavior: contain;
+    }
+    .msg-date-sep {
+        align-self: center;
+        font-size: 0.73rem;
+        font-weight: 600;
+        color: #8a8d91;
+        margin: 14px 0 6px;
+    }
+
+    .msg-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+        max-width: 78%;
+        margin-top: 10px;
+    }
+    .msg-row.cont-prev { margin-top: 0; }
+    .msg-row.mine { align-self: flex-end; flex-direction: row-reverse; }
+    .msg-row.other { align-self: flex-start; }
+    .msg-body { min-width: 0; }
+
+    .msg-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        font-weight: 700;
+        font-size: 0.7rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background: hsl(var(--hue, 230) 75% 91%);
+        color: hsl(var(--hue, 230) 50% 32%);
+    }
+    .msg-row.cont-next .msg-avatar { visibility: hidden; }
+
+    .msg-sender-name {
+        font-size: 0.74rem;
+        color: #65676b;
+        margin: 0 0 3px 12px;
+    }
+    .msg-row.cont-prev .msg-sender-name { display: none; }
+
+    .msg-bubble {
+        padding: 8px 14px;
+        border-radius: 18px;
+        font-size: 0.94rem;
+        line-height: 1.4;
+        word-break: break-word;
+        white-space: pre-line;
+        width: fit-content;
+        max-width: 100%;
+    }
+    .msg-row.other .msg-bubble { background: #f0f2f5; color: #050505; }
+    .msg-row.mine .msg-bubble { background: #0084ff; color: #ffffff; margin-left: auto; }
+    .msg-row.mine .msg-bubble a { color: #ffffff; text-decoration: underline; }
+
+    /* Tin nhắn liên tiếp của cùng một người: bo góc phẳng lại như Messenger */
+    .msg-row.mine.cont-prev  .msg-bubble { border-top-right-radius: 5px; }
+    .msg-row.mine.cont-next  .msg-bubble { border-bottom-right-radius: 5px; }
+    .msg-row.other.cont-prev .msg-bubble { border-top-left-radius: 5px; }
+    .msg-row.other.cont-next .msg-bubble { border-bottom-left-radius: 5px; }
+
+    .msg-time { font-size: 0.68rem; color: #8a8d91; margin: 3px 4px 0; }
+    .msg-row.mine .msg-time { text-align: right; }
+    .msg-row.cont-next .msg-time { display: none; }
+
+    .msg-actions { opacity: 0; transition: opacity 0.15s; align-self: center; }
+    .msg-row:hover .msg-actions { opacity: 1; }
+    @media (hover: none) { .msg-actions { opacity: 1; } }
+    .msg-delete-btn {
+        border: none;
+        background: none;
+        color: #8a8d91;
+        padding: 4px 6px;
+        border-radius: 50%;
+        font-size: 0.85rem;
+    }
+    .msg-delete-btn:hover { background: #f0f2f5; color: #ef4444; }
+
+    .msg-empty {
+        margin: auto;
+        text-align: center;
+        color: #65676b;
+        padding: 32px 0;
+    }
+    .msg-empty .icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: #eef6ff;
+        color: #0084ff;
+        font-size: 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 12px;
+    }
+
+    /* ===== Thanh nhập tin nhắn ===== */
+    .messenger-footer {
+        padding: 10px 14px;
+        border-top: 1px solid #eef0f3;
+        background: #ffffff;
+    }
+    .composer-row { display: flex; align-items: center; gap: 6px; }
+    .composer-icon {
+        border: none;
+        background: none;
+        color: #0084ff;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background 0.15s;
+    }
+    .composer-icon:hover { background: #f0f2f5; }
+    .composer-icon[hidden] { display: none; }
+    .composer-field {
+        flex: 1;
+        background: #f0f2f5;
+        border-radius: 999px;
+        padding: 0 16px;
+        display: flex;
+    }
+    .composer-field input {
+        flex: 1;
+        border: none;
+        background: transparent;
+        outline: none;
+        font-size: 0.95rem;
+        color: #050505;
+        padding: 9px 0;
+        min-width: 0;
+    }
+    .composer-error { font-size: 0.78rem; color: #dc2626; margin: 6px 0 0 46px; }
+
+    /* ===== Tab Đã chia sẻ ===== */
+    .files-toolbar {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 12px 18px;
+        margin-bottom: 14px;
+    }
+    .filter-chip {
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        border-radius: 999px;
+        padding: 5px 14px;
+        font-size: 0.83rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .filter-chip.active { border-color: #0084ff; background: #eef6ff; color: #0084ff; }
+    .files-table-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .files-table th {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #64748b;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 12px 16px;
+    }
+    .files-table td {
+        padding: 13px 16px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.9rem;
+    }
+    .files-table tr:hover td { background: #f8fafc; }
+    .author-pill {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #334155;
+        font-size: 0.8rem;
+        font-weight: 500;
     }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid px-0">
-    <!-- Header tiêu đề phòng -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h3 class="fw-bold mb-1 text-dark">
-                {% if loai_phong == 'LOP_HOC_PHAN' %}
-                    {{ doi_tuong.tenLopHocPhan }} ({{ doi_tuong.kyHieuLop }})
-                {% else %}
-                    {{ doi_tuong.tenNhom }}
-                {% endif %}
-            </h3>
-            <p class="text-muted small mb-0">
-                Không gian trao đổi thảo luận và chia sẻ tài liệu học tập
-            </p>
+    <!-- HEADER KÊNH & TABS -->
+    <div class="teams-channel-bar">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <div class="teams-channel-badge">
+                    {% if loai_phong == 'LOP_HOC_PHAN' %}{{ doi_tuong.tenLopHocPhan|slice:":2"|upper }}{% else %}{{ doi_tuong.tenNhom|slice:":2"|upper }}{% endif %}
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <h5 class="fw-bold text-dark mb-0">Chung</h5>
+                    <span class="text-muted">•</span>
+                    <span class="fw-semibold text-secondary" style="font-size: 0.92rem;">
+                        {% if loai_phong == 'LOP_HOC_PHAN' %}
+                            {{ doi_tuong.tenLopHocPhan }} ({{ doi_tuong.kyHieuLop }})
+                        {% else %}
+                            {{ doi_tuong.tenNhom }}
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <a href="{% url 'collaboration:index' %}" class="btn btn-outline-secondary btn-sm rounded-3">
+                <i class="bi bi-arrow-left me-1"></i> Tất cả nhóm
+            </a>
         </div>
-        <a href="{% url 'collaboration:index' %}" class="btn btn-outline-secondary btn-sm rounded-3">
-            <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
-        </a>
+
+        <ul class="nav teams-tabs" id="teamsChannelTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="tab-posts-btn" data-bs-toggle="tab" data-bs-target="#tab-posts" type="button" role="tab">
+                    Thảo luận
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-files-btn" data-bs-toggle="tab" data-bs-target="#tab-files" type="button" role="tab">
+                    Đã chia sẻ <span class="badge bg-light text-secondary border ms-1">{{ tai_lieu_list|length }}</span>
+                </button>
+            </li>
+        </ul>
     </div>
 
-    <div class="row g-4">
-        <!-- CỘT 1: TRAO ĐỔI THẢO LUẬN -->
-        <div class="col-lg-7">
-            <div class="edu-card h-100 d-flex flex-column">
-                <div class="edu-card-header">
-                    <h5 class="edu-card-title">
-                        <i class="bi bi-chat-square-text-fill me-2"></i>Trao đổi thảo luận
-                    </h5>
-                    <span class="badge bg-success rounded-pill px-3">Đang hoạt động</span>
+    <div class="tab-content" id="teamsChannelTabContent">
+
+        <!-- ===================== TAB 1: THẢO LUẬN (MESSENGER) ===================== -->
+        <div class="tab-pane fade show active" id="tab-posts" role="tabpanel">
+            <div class="messenger-box">
+                <div class="messenger-header">
+                    <div class="mh-avatar">
+                        {% if loai_phong == 'LOP_HOC_PHAN' %}{{ doi_tuong.tenLopHocPhan|slice:":2"|upper }}{% else %}{{ doi_tuong.tenNhom|slice:":2"|upper }}{% endif %}
+                    </div>
+                    <div>
+                        <div class="mh-title">
+                            {% if loai_phong == 'LOP_HOC_PHAN' %}{{ doi_tuong.tenLopHocPhan }}{% else %}{{ doi_tuong.tenNhom }}{% endif %}
+                        </div>
+                        <div class="mh-sub"><span id="msgCount">{{ tin_nhan_list|length }}</span> tin nhắn</div>
+                    </div>
                 </div>
 
-                <div class="chat-container flex-grow-1" id="chatBox">
+                <div class="messenger-messages" id="messengerScrollBox">
                     {% for msg in tin_nhan_list %}
-                        <div class="msg-wrapper {% if msg.nguoiGui == current_user %}mine{% else %}other{% endif %}">
-                            <div class="msg-meta">
-                                {% if msg.nguoiGui == current_user %}
-                                    Bạn • {{ msg.ngayGui|date:"H:i d/m" }}
-                                {% else %}
-                                    {{ msg.nguoiGui.hoTen }} • {{ msg.ngayGui|date:"H:i d/m" }}
-                                {% endif %}
+                        {% ifchanged msg.ngayGui|date:"Y-m-d" %}
+                        <div class="msg-date-sep" data-date="{{ msg.ngayGui|date:'Y-m-d' }}">{{ msg.ngayGui|date:"d/m/Y" }}</div>
+                        {% endifchanged %}
+
+                        {% if msg.nguoiGui == current_user %}
+                        <div class="msg-row mine" data-id="{{ msg.maTinNhan }}" data-sender="{{ msg.nguoiGui_id }}" data-ts="{{ msg.ngayGui|date:'U' }}">
+                            <div class="msg-body">
+                                <div class="msg-bubble" title="{{ msg.ngayGui|date:'H:i d/m/Y' }}">{{ msg.noiDung|urlizetrunc:40 }}</div>
+                                <div class="msg-time">{{ msg.ngayGui|date:"H:i" }}</div>
                             </div>
-                            <div class="msg-bubble">
-                                {{ msg.noiDung }}
-                            </div>
-                            {% if msg.nguoiGui == current_user or current_user.vaiTro == 'giang_vien' %}
-                                <form method="post" action="{% url 'collaboration:xoa_thao_luan' msg.maTinNhan %}" class="mt-1">
+                            <div class="msg-actions">
+                                <form method="post" action="{% url 'collaboration:xoa_thao_luan' msg.maTinNhan %}" onsubmit="return confirm('Thu hồi tin nhắn này?');">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-link btn-sm text-danger p-0 text-decoration-none" style="font-size: 0.72rem;">Thu hồi</button>
+                                    <button type="submit" class="msg-delete-btn" title="Thu hồi tin nhắn"><i class="bi bi-trash"></i></button>
                                 </form>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="msg-row other" data-id="{{ msg.maTinNhan }}" data-sender="{{ msg.nguoiGui_id }}" data-ts="{{ msg.ngayGui|date:'U' }}">
+                            <div class="msg-avatar" title="{{ msg.nguoiGui.hoTen }}">{{ msg.nguoiGui.hoTen|slice:":2"|upper }}</div>
+                            <div class="msg-body">
+                                <div class="msg-sender-name">
+                                    {{ msg.nguoiGui.hoTen }}
+                                    {% if msg.nguoiGui.vaiTro == 'giang_vien' %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis ms-1" style="font-size: 0.65rem;">Giảng viên</span>
+                                    {% endif %}
+                                </div>
+                                <div class="msg-bubble" title="{{ msg.ngayGui|date:'H:i d/m/Y' }}">{{ msg.noiDung|urlizetrunc:40 }}</div>
+                                <div class="msg-time">{{ msg.ngayGui|date:"H:i" }}</div>
+                            </div>
+                            {% if current_user.vaiTro == 'giang_vien' %}
+                            <div class="msg-actions">
+                                <form method="post" action="{% url 'collaboration:xoa_thao_luan' msg.maTinNhan %}" onsubmit="return confirm('Thu hồi tin nhắn này?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="msg-delete-btn" title="Thu hồi tin nhắn"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
                             {% endif %}
                         </div>
+                        {% endif %}
                     {% empty %}
-                        <div class="text-center text-muted my-auto py-5">
-                            <i class="bi bi-chat-dots fs-1 d-block mb-2 opacity-50"></i>
-                            Chưa có nội dung thảo luận nào. Hãy gửi tin nhắn đầu tiên!
+                        <div class="msg-empty">
+                            <div class="icon"><i class="bi bi-chat-dots-fill"></i></div>
+                            <h6 class="fw-bold text-dark mb-1">Bắt đầu cuộc trò chuyện</h6>
+                            <p class="small mb-0">Gửi tin nhắn đầu tiên để trao đổi cùng các thành viên.</p>
                         </div>
                     {% endfor %}
                 </div>
 
-                <!-- Form nhập tin nhắn -->
-                <form method="post" class="mt-3 pt-3 border-top">
+                <form method="post" class="messenger-footer" id="chatForm">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="send_chat">
-                    <div class="d-flex gap-2 align-items-center">
-                        <input type="text" name="noi_dung" class="form-control" placeholder="Nhập nội dung trao đổi..." required autocomplete="off" style="border-radius: 10px; padding: 10px 14px;">
-                        <button type="submit" class="btn btn-primary fw-semibold rounded-3 px-4" style="padding-top: 10px; padding-bottom: 10px;">
-                            <i class="bi bi-send-fill me-1"></i> Gửi
+                    <div class="composer-row">
+                        <button type="button" class="composer-icon" title="Chia sẻ tài liệu" id="attachBtn">
+                            <i class="bi bi-paperclip"></i>
+                        </button>
+                        <div class="composer-field">
+                            <input type="text" name="noi_dung" id="chatInput" placeholder="Aa" autocomplete="off" autofocus>
+                        </div>
+                        <button type="button" class="composer-icon" id="likeBtn" title="Gửi lượt thích">
+                            <i class="bi bi-hand-thumbs-up-fill"></i>
+                        </button>
+                        <button type="submit" class="composer-icon" id="sendBtn" title="Gửi" hidden>
+                            <i class="bi bi-send-fill"></i>
                         </button>
                     </div>
+                    <div class="composer-error" id="chatError" hidden>Không gửi được tin nhắn. Vui lòng thử lại.</div>
                 </form>
             </div>
         </div>
 
-        <!-- CỘT 2: QUẢN LÝ TÀI LIỆU NHÓM -->
-        <div class="col-lg-5">
-            <div class="edu-card h-100">
-                <div class="edu-card-header">
-                    <h5 class="edu-card-title">
-                        <i class="bi bi-folder2-open me-2"></i>Tài liệu học tập ({{ tai_lieu_list|length }})
-                    </h5>
-                    <button class="btn btn-primary btn-sm fw-semibold rounded-3" type="button" data-bs-toggle="collapse" data-bs-target="#uploadDocBox">
-                        <i class="bi bi-plus-lg"></i> Thêm tài liệu
+        <!-- ===================== TAB 2: ĐÃ CHIA SẺ ===================== -->
+        <div class="tab-pane fade" id="tab-files" role="tabpanel">
+            <div class="files-toolbar">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-muted small">Tài liệu</span>
+                        <i class="bi bi-chevron-right text-muted small"></i>
+                        <span class="fw-bold text-dark">General</span>
+                    </div>
+                    <button class="btn btn-primary btn-sm fw-semibold rounded-3 px-3" type="button" data-bs-toggle="collapse" data-bs-target="#teamsUploadPanel">
+                        <i class="bi bi-plus-lg me-1"></i> Tạo hoặc tải lên
                     </button>
                 </div>
 
-                <!-- Form thêm tài liệu -->
-                <div class="collapse mb-3" id="uploadDocBox">
+                <div class="collapse mb-3" id="teamsUploadPanel">
                     <div class="p-3 rounded-3 bg-light border">
-                        <form method="post" enctype="multipart/form-data">
+                        <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end" data-return-tab="files">
                             {% csrf_token %}
                             <input type="hidden" name="action" value="upload_doc">
-                            <div class="mb-2">
+                            <div class="col-md-4">
                                 <label class="form-label small fw-semibold mb-1">Tên tài liệu *</label>
-                                <input type="text" name="tieu_de" class="form-control form-control-sm" placeholder="VD: Báo cáo phân tích hệ thống v1" required>
+                                <input type="text" name="tieu_de" class="form-control form-control-sm" placeholder="VD: Bao_cao_CNPM.docx" required>
                             </div>
-                            <div class="mb-2">
+                            <div class="col-md-3">
                                 <label class="form-label small fw-semibold mb-1">Chọn tệp từ máy</label>
                                 <input type="file" name="tep_tin" class="form-control form-control-sm">
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label small fw-semibold mb-1">Hoặc dán liên kết (Drive / GitHub)</label>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Hoặc dán liên kết</label>
                                 <input type="url" name="lien_ket" class="form-control form-control-sm" placeholder="https://drive.google.com/...">
                             </div>
-                            <div class="d-flex justify-content-end gap-2">
-                                <button type="button" class="btn btn-light btn-sm rounded-3" data-bs-toggle="collapse" data-bs-target="#uploadDocBox">Hủy</button>
-                                <button type="submit" class="btn btn-primary btn-sm rounded-3">Lưu tài liệu</button>
+                            <div class="col-md-2 d-flex gap-1">
+                                <button type="submit" class="btn btn-primary btn-sm w-100">Tải lên</button>
                             </div>
                         </form>
                     </div>
                 </div>
 
-                <!-- Danh sách tài liệu -->
-                <div style="max-height: 450px; overflow-y: auto;">
-                    {% for doc in tai_lieu_list %}
-                        <div class="doc-item">
-                            <div class="d-flex align-items-center gap-3 overflow-hidden">
-                                <div class="doc-icon-box"><i class="bi bi-file-earmark-text-fill"></i></div>
-                                <div class="overflow-hidden">
-                                    <div class="fw-semibold text-dark text-truncate" style="font-size: 0.9rem;">{{ doc.tenTep }}</div>
-                                    <div class="text-muted" style="font-size: 0.72rem;">
-                                        Đăng bởi <strong>{{ doc.nguoiTaiLen.hoTen }}</strong> • {{ doc.ngayTaiLen|date:"d/m/Y H:i" }}
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="filter-chip active" onclick="filterDocs('all', this)">
+                        <i class="bi bi-files me-1"></i> Tất cả tài liệu
+                    </button>
+                    <button type="button" class="filter-chip" onclick="filterDocs('doc', this)">
+                        <i class="bi bi-file-earmark-word text-primary me-1"></i> Word
+                    </button>
+                    <button type="button" class="filter-chip" onclick="filterDocs('pdf', this)">
+                        <i class="bi bi-file-earmark-pdf text-danger me-1"></i> PDF
+                    </button>
+                    <button type="button" class="filter-chip" onclick="filterDocs('link', this)">
+                        <i class="bi bi-link-45deg text-success me-1"></i> Liên kết
+                    </button>
+                </div>
+            </div>
+
+            <div class="files-table-card">
+                <div class="table-responsive">
+                    <table class="table files-table mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 48%;">Tên</th>
+                                <th style="width: 22%;">Đã sửa đổi</th>
+                                <th style="width: 20%;">Người sửa đổi</th>
+                                <th style="width: 10%;" class="text-end">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for doc in tai_lieu_list %}
+                            <tr class="doc-row" data-type="{{ doc.loaiTep }}">
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        {% if doc.loaiTep == 'pdf' %}
+                                            <i class="bi bi-file-earmark-pdf-fill text-danger fs-5"></i>
+                                        {% elif 'doc' in doc.loaiTep %}
+                                            <i class="bi bi-file-earmark-word-fill text-primary fs-5"></i>
+                                        {% elif 'xls' in doc.loaiTep %}
+                                            <i class="bi bi-file-earmark-excel-fill text-success fs-5"></i>
+                                        {% elif doc.loaiTep == 'link' %}
+                                            <i class="bi bi-link-45deg text-info fs-5"></i>
+                                        {% else %}
+                                            <i class="bi bi-file-earmark-text-fill text-secondary fs-5"></i>
+                                        {% endif %}
+                                        <span class="fw-semibold text-dark">{{ doc.tenTep }}</span>
                                     </div>
-                                </div>
-                            </div>
-
-                            <div class="d-flex align-items-center gap-1 flex-shrink-0 ms-2">
-                                {% if doc.loaiTep == 'link' %}
-                                    <a href="{{ doc.khoaLuuTru }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-3" title="Mở liên kết">
-                                        <i class="bi bi-box-arrow-up-right"></i>
-                                    </a>
-                                {% else %}
-                                    <span class="badge bg-light text-secondary border">{{ doc.loaiTep|upper }}</span>
-                                {% endif %}
-
-                                {% if doc.nguoiTaiLen == current_user or current_user.vaiTro == 'giang_vien' %}
-                                    <form method="post" action="{% url 'collaboration:xoa_tai_lieu' doc.maTaiLieu %}" class="d-inline" onsubmit="return confirm('Xóa tài liệu này?');">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-3" title="Xóa">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
-                                {% endif %}
-                            </div>
-                        </div>
-                    {% empty %}
-                        <div class="text-center text-muted py-5">
-                            <i class="bi bi-folder-x fs-1 d-block mb-2 opacity-50"></i>
-                            Chưa có tài liệu nào được chia sẻ.<br>Nhấn <strong>+ Thêm tài liệu</strong> để tải lên.
-                        </div>
-                    {% endfor %}
+                                </td>
+                                <td class="text-muted">{{ doc.ngayTaiLen|date:"d/m/Y, H:i" }}</td>
+                                <td><span class="author-pill">{{ doc.nguoiTaiLen.hoTen }}</span></td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        {% if doc.loaiTep == 'link' %}
+                                            <a href="{{ doc.khoaLuuTru }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-3" title="Mở liên kết">
+                                                <i class="bi bi-box-arrow-up-right"></i>
+                                            </a>
+                                        {% else %}
+                                            <a href="{% url 'collaboration:tai_xuong_tai_lieu' doc.maTaiLieu %}" class="btn btn-sm btn-outline-success rounded-3" title="Tải tệp xuống">
+                                                <i class="bi bi-download"></i>
+                                            </a>
+                                        {% endif %}
+                                        {% if doc.nguoiTaiLen == current_user or current_user.vaiTro == 'giang_vien' %}
+                                            <form method="post" action="{% url 'collaboration:xoa_tai_lieu' doc.maTaiLieu %}" data-return-tab="files" onsubmit="return confirm('Xóa tài liệu này?');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-3" title="Xóa">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center py-5 text-muted">
+                                    <i class="bi bi-folder2-open fs-1 d-block mb-2 opacity-50"></i>
+                                    Thư mục <strong>General</strong> chưa có tài liệu nào. Nhấn <strong>+ Tạo hoặc tải lên</strong> để chia sẻ.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -239,7 +544,148 @@
 
 {% block extra_js %}
 <script>
-    const chatBox = document.getElementById("chatBox");
-    if (chatBox) { chatBox.scrollTop = chatBox.scrollHeight; }
+document.addEventListener('DOMContentLoaded', function () {
+    const box = document.getElementById('messengerScrollBox');
+    const form = document.getElementById('chatForm');
+    const input = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const likeBtn = document.getElementById('likeBtn');
+    const errorBox = document.getElementById('chatError');
+    const countEl = document.getElementById('msgCount');
+    const roomUrl = location.pathname + location.search;
+    let sending = false;
+
+    /* ---------- Nhóm tin nhắn liên tiếp, màu avatar, nhãn ngày ---------- */
+    function ymd(d) {
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function decorate() {
+        const rows = Array.from(box.querySelectorAll('.msg-row'));
+        rows.forEach(function (row, i) {
+            const prev = rows[i - 1];
+            const next = rows[i + 1];
+            const joinPrev = prev && row.previousElementSibling === prev &&
+                prev.dataset.sender === row.dataset.sender &&
+                (row.dataset.ts - prev.dataset.ts) < 300;
+            const joinNext = next && next.previousElementSibling === row &&
+                next.dataset.sender === row.dataset.sender &&
+                (next.dataset.ts - row.dataset.ts) < 300;
+            row.classList.toggle('cont-prev', !!joinPrev);
+            row.classList.toggle('cont-next', !!joinNext);
+
+            const hue = Array.from(String(row.dataset.sender)).reduce(function (a, c) {
+                return a + c.charCodeAt(0) * 31;
+            }, 0) % 360;
+            row.style.setProperty('--hue', hue);
+        });
+
+        const today = new Date();
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        box.querySelectorAll('.msg-date-sep').forEach(function (el) {
+            if (el.dataset.date === ymd(today)) el.textContent = 'Hôm nay';
+            else if (el.dataset.date === ymd(yesterday)) el.textContent = 'Hôm qua';
+        });
+    }
+
+    function scrollBottom() { box.scrollTop = box.scrollHeight; }
+
+    function signature(root) {
+        const rows = root.querySelectorAll('.msg-row');
+        const last = rows[rows.length - 1];
+        return rows.length + ':' + (last ? last.dataset.id : '');
+    }
+
+    function applyHtml(html, forceScroll) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const fresh = doc.getElementById('messengerScrollBox');
+        if (!fresh) return;
+        if (!forceScroll && signature(fresh) === signature(box)) return;
+
+        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 100;
+        box.innerHTML = fresh.innerHTML;
+        const c = doc.getElementById('msgCount');
+        if (c) countEl.textContent = c.textContent;
+        decorate();
+        if (forceScroll || nearBottom) scrollBottom();
+    }
+
+    decorate();
+    scrollBottom();
+
+    /* ---------- Ô nhập: hiện nút Gửi hoặc nút Like như Messenger ---------- */
+    function toggleButtons() {
+        const hasText = input.value.trim().length > 0;
+        sendBtn.hidden = !hasText;
+        likeBtn.hidden = hasText;
+    }
+    input.addEventListener('input', toggleButtons);
+
+    likeBtn.addEventListener('click', function () {
+        input.value = '👍';
+        form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+    });
+
+    document.getElementById('attachBtn').addEventListener('click', function () {
+        document.getElementById('tab-files-btn').click();
+    });
+
+    /* ---------- Gửi tin nhắn không tải lại trang ---------- */
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (sending || !input.value.trim()) return;
+        sending = true;
+        errorBox.hidden = true;
+        try {
+            const res = await fetch(roomUrl, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            input.value = '';
+            toggleButtons();
+            applyHtml(await res.text(), true);
+        } catch (err) {
+            errorBox.hidden = false;
+            setTimeout(function () { errorBox.hidden = true; }, 4000);
+        } finally {
+            sending = false;
+            input.focus();
+        }
+    });
+
+    /* ---------- Tự cập nhật tin nhắn mới mỗi 6 giây ---------- */
+    setInterval(async function () {
+        if (document.hidden || sending) return;
+        try {
+            const res = await fetch(roomUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (res.ok) applyHtml(await res.text(), false);
+        } catch (err) { /* mất mạng tạm thời: bỏ qua, lần sau thử lại */ }
+    }, 6000);
+
+    /* ---------- Quay lại đúng tab "Đã chia sẻ" sau khi tải lên / xóa tài liệu ---------- */
+    document.addEventListener('submit', function (e) {
+        const tab = e.target.dataset ? e.target.dataset.returnTab : null;
+        if (tab && !e.defaultPrevented) sessionStorage.setItem('collabTabOnce', '#tab-' + tab);
+    });
+    const wanted = sessionStorage.getItem('collabTabOnce');
+    if (wanted) {
+        sessionStorage.removeItem('collabTabOnce');
+        const btn = document.querySelector('[data-bs-target="' + wanted + '"]');
+        if (btn) btn.click();
+    }
+});
+
+function filterDocs(type, btn) {
+    document.querySelectorAll('.filter-chip').forEach(function (c) { c.classList.remove('active'); });
+    btn.classList.add('active');
+    document.querySelectorAll('.doc-row').forEach(function (row) {
+        const rowType = row.getAttribute('data-type') || '';
+        row.style.display = (type === 'all' || rowType.includes(type)) ? '' : 'none';
+    });
+}
 </script>
 {% endblock %}

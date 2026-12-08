@@ -9,4 +9,5 @@ urlpatterns = [
     path("phong/<str:loai_phong>/<int:ma_doi_tuong>/", views.CollaborationRoomView.as_view(), name="room"),
     path("thao-luan/xoa/<int:pk>/", views.XoaThaoLuanView.as_view(), name="xoa_thao_luan"),
     path("tai-lieu/xoa/<int:pk>/", views.XoaTaiLieuView.as_view(), name="xoa_tai_lieu"),
+    path("tai-lieu/tai-xuong/<int:pk>/", views.TaiXuongTaiLieuView.as_view(), name="tai_xuong_tai_lieu"),
 ]

@@ -282,7 +282,7 @@
                     <span class="icon-box icon-green"><i class="bi bi-kanban-fill"></i></span>
                     <span>Bảng Kanban</span>
                 </a>
-                <a href="#" class="nav-item-custom {% if '/collaboration/' in request.path %}active{% endif %}">
+                <a href="{% url 'collaboration:danh_sach' %}" class="nav-item-custom {% if '/collaboration/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-purple"><i class="bi bi-chat-square-text-fill"></i></span>
                     <span>Thảo luận & Tài liệu</span>
                 </a>

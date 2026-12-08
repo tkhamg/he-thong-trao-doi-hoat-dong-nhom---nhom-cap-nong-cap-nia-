@@ -10,4 +10,5 @@ urlpatterns = [
     path('groups/', include('apps.groups.urls')),
     path('kanban/', include('apps.kanban.urls')),
     path('', include('apps.class_ops.urls')),
+    path("collaboration/", include("apps.collaboration.urls")),
 ]
