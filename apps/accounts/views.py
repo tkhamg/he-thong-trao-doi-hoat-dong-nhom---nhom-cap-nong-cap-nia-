@@ -80,9 +80,13 @@ def dang_ky(request):
             messages.error(request, "Vui lòng điền đầy đủ tất cả các trường bắt buộc.")
             return render_register()
 
-        # Ràng buộc riêng cho Sinh viên: Mã sinh viên chỉ gồm số và đúng 10 chữ số
-        if vai_tro == 'sinh_vien' and not (ma_dinh_danh.isdecimal() and len(ma_dinh_danh) == 10):
-            messages.error(request, "Mã sinh viên phải gồm đúng 10 chữ số (##########).")
+        if not (
+            len(ma_dinh_danh) == 10
+            and ma_dinh_danh.isascii()
+            and ma_dinh_danh.isdigit()
+        ):
+            ten_ma = "Mã sinh viên" if vai_tro == 'sinh_vien' else "Mã giảng viên"
+            messages.error(request, f"{ten_ma} phải gồm đúng 10 chữ số (0-9).")
             return render_register()
 
         if len(ma_dinh_danh) > 30 or len(ho_ten) > 150 or len(email) > 254 or len(mat_khau) > 256:
@@ -109,6 +113,18 @@ def dang_ky(request):
 
         if mat_khau != xac_nhan:
             messages.error(request, "Mật khẩu xác nhận không khớp.")
+            return render_register()
+
+        loi_mat_khau = []
+        if len(mat_khau) < 8:
+            loi_mat_khau.append("Mật khẩu phải có ít nhất 8 ký tự.")
+        if not any(char.isalpha() for char in mat_khau):
+            loi_mat_khau.append("Mật khẩu phải có ít nhất một chữ cái.")
+        if not any(char.isdigit() for char in mat_khau):
+            loi_mat_khau.append("Mật khẩu phải có ít nhất một chữ số.")
+        if loi_mat_khau:
+            for loi in loi_mat_khau:
+                messages.error(request, loi)
             return render_register()
 
         try:
