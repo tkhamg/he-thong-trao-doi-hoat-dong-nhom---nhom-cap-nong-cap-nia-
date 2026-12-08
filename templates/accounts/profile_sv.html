@@ -63,7 +63,7 @@
                                 {% for nganh in ds_nganh %}
                                     <option value="{{ nganh.maNganh }}" data-khoa="{{ nganh.maKhoa_id }}"
                                             {% if form_data.ma_nganh == nganh.maNganh %}selected{% endif %}>
-                                        {{ nganh.tenNganh }} — {{ nganh.maKhoa.tenKhoa }}
+                                        {{ nganh.tenNganh }}
                                     </option>
                                 {% endfor %}
                             </select>
