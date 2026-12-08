@@ -141,3 +141,22 @@ class GroupsBusinessRulesTestCase(TestCase):
         self.client.post(reverse('groups:luu_tru_nhom', args=[nhom.pk]))
         nhom.refresh_from_db()
         self.assertFalse(nhom.luuTru)
+
+    def test_06_student_must_confirm_group_join_and_sees_leave_warning(self):
+        nhom = NhomHocTap.objects.create(
+            maLopHocPhan=self.lop,
+            tenNhom='Nhóm xác nhận',
+            luuTru=False,
+        )
+        self._login_session(self.tk_sv_duyet)
+
+        response = self.client.get(
+            reverse('groups:danh_sach_nhom', args=[self.lop.pk])
+        )
+
+        self.assertContains(response, 'Xác nhận tham gia nhóm')
+        self.assertContains(response, 'không thể tự ý rời nhóm')
+        self.assertContains(
+            response,
+            reverse('groups:tham_gia_nhom', args=[nhom.pk]),
+        )

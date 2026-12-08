@@ -6,6 +6,7 @@ urlpatterns = [
     path('', account_views.trang_chu, name='landing'),
     path('admin/', admin.site.urls),
     path('accounts/', include('apps.accounts.urls')),
+    path('courses/', include('apps.courses.urls')),
     path('groups/', include('apps.groups.urls')),
     path('kanban/', include('apps.kanban.urls')),
     path('', include('apps.class_ops.urls')),
