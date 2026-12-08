@@ -1,106 +1,232 @@
-{% extends "class_ops/base_ued.html" %}
-{% block title %}Thông báo lớp {{ lop.kyHieuLop }} — EDUGroup{% endblock %}
-
-{% block sidebar %}
-  {% if current_user.vaiTro == 'giang_vien' %}
-    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-50 text-sm">
-      <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Lớp học phần
-    </a>
-    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-[#DCFCE7] text-[#15803D] font-semibold text-sm">
-      <span class="w-2.5 h-2.5 rounded-full bg-[#15803D]"></span> Thông báo & Đơn vắng
-    </a>
-  {% else %}
-    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-50 text-sm">
-      <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Lớp học phần
-    </a>
-    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] font-semibold text-sm">
-      <span class="w-2.5 h-2.5 rounded-full bg-[#1D4ED8]"></span> Thông báo & Xin vắng
-    </a>
-  {% endif %}
-{% endblock %}
+{% extends "base.html" %}
+{% block title %}Thông báo & Xin vắng {{ lop.kyHieuLop }} — EDUGroup{% endblock %}
 
 {% block content %}
-  <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-    <div>
-      <h1 class="text-xl font-bold text-slate-900">Thông báo lớp học phần: {{ lop.tenLopHocPhan }}</h1>
-      <p class="text-sm text-slate-500">Mã lớp: <span class="font-semibold text-slate-700">{{ lop.kyHieuLop }}</span></p>
-    </div>
-
-    {% if ds_lop_cua_toi %}
-    <div class="flex items-center gap-2">
-      <span class="text-sm text-slate-600">Chuyển lớp:</span>
-      <select onchange="if(this.value) window.location.href=this.value;"
-              class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-sm">
-        {% for item in ds_lop_cua_toi %}
-          <option value="{% url 'class_ops:thong_bao_lop' item.maLopHocPhan %}"
-                  {% if item.maLopHocPhan == lop.maLopHocPhan %}selected{% endif %}>
-            {{ item.kyHieuLop }} - {{ item.tenLopHocPhan }}
-          </option>
-        {% endfor %}
-      </select>
-    </div>
-    {% endif %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h4 class="fw-bold text-dark mb-1">
+      {{ lop.tenMonHoc }} <span class="text-primary">({{ lop.kyHieuLop }})</span>
+    </h4>
+    <p class="text-muted small mb-0">
+      Giảng viên phụ trách: <strong>{{ lop.maGiangVien.maTaiKhoan.hoTen }}</strong> · Phòng học: {{ lop.phongHoc|default:"—" }}
+    </p>
   </div>
 
-  <div class="grid grid-cols-1 {% if co_quyen_dang %}lg:grid-cols-12{% endif %} gap-6">
-    <!-- DANH SÁCH THÔNG BÁO (MOD-06-02) -->
-    <div class="{% if co_quyen_dang %}lg:col-span-7{% endif %} bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-      <h2 class="text-base font-bold text-slate-900 pb-3 border-b border-slate-200">
-        Thông báo từ giảng viên ({{ ds_thong_bao|length }})
-      </h2>
+  {% if ds_lop_cua_toi|length > 1 %}
+  <div class="d-flex align-items-center gap-2">
+    <span class="small text-muted text-nowrap">Chuyển lớp:</span>
+    <select class="form-select form-select-sm" style="min-width: 220px;" onchange="if(this.value) window.location.href=this.value;">
+      {% for item in ds_lop_cua_toi %}
+        <option value="{% url 'class_ops:thong_bao_lop' item.maLopHocPhan %}" {% if item.maLopHocPhan == lop.maLopHocPhan %}selected{% endif %}>
+          {{ item.kyHieuLop }} — {{ item.tenMonHoc }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+</div>
 
-      <div class="divide-y divide-slate-200">
-        {% for tb in ds_thong_bao %}
-          <div class="py-4">
-            <div class="flex items-start justify-between gap-2">
-              <h3 class="font-semibold text-slate-900 text-sm">{{ tb.tieuDe }}</h3>
-              {% if forloop.first %}
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEE2E2] text-[#DC2626] shrink-0">Mới</span>
-              {% endif %}
-            </div>
-            <div class="text-xs text-slate-500 mt-1">
-              {{ tb.nguoiDang.maTaiKhoan.hoTen }} • {{ tb.ngayDang|date:"d/m/Y H:i" }}
-            </div>
-            <p class="text-sm text-slate-700 mt-2 whitespace-pre-line leading-relaxed">{{ tb.noiDung }}</p>
-          </div>
-        {% empty %}
-          <div class="py-10 text-center text-sm text-slate-500">
-            Chưa có thông báo nào trong lớp học phần này.
-          </div>
-        {% endfor %}
-      </div>
-    </div>
-
-    <!-- BIỂU MẪU ĐĂNG THÔNG BÁO (MOD-06-01 - Chỉ hiện với Giảng viên phụ trách) -->
+<div class="row g-4">
+  <!-- CỘT TRÁI: BẢNG TIN THÔNG BÁO LỚP HỌC PHẦN (MOD-06-01 -> MOD-06-03) -->
+  <div class="col-12 col-lg-7">
     {% if co_quyen_dang %}
-    <div class="lg:col-span-5">
-      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-        <h2 class="text-base font-bold text-slate-900 pb-3 border-b border-slate-200 mb-4">
-          Đăng thông báo mới cho lớp
-        </h2>
-        <form method="POST" class="space-y-4">
-          {% csrf_token %}
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Tiêu đề thông báo <span class="text-red-500">*</span></label>
-            <input type="text" name="tieu_de" required maxlength="200"
-                   placeholder="VD: Lịch nộp báo cáo tiến độ tuần 4"
-                   class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#15803D]">
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Nội dung chi tiết <span class="text-red-500">*</span></label>
-            <textarea name="noi_dung" rows="5" required
-                      placeholder="Nhập nội dung thông báo gửi đến toàn bộ sinh viên trong lớp..."
-                      class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#15803D]"></textarea>
-          </div>
-          <div class="flex justify-end">
-            <button type="submit"
-                    class="px-5 py-2 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:bg-green-800 cursor-pointer">
-              Đăng thông báo
-            </button>
-          </div>
-        </form>
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white border-bottom py-3 px-4">
+        <h6 class="fw-bold text-dark mb-0">
+          <i class="bi bi-megaphone-fill text-primary me-2"></i>Đăng thông báo mới cho lớp
+        </h6>
       </div>
+      <form method="POST" action="{% url 'class_ops:thong_bao_lop' lop.maLopHocPhan %}" class="card-body p-4">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-secondary">Tiêu đề thông báo <span class="text-danger">*</span></label>
+          <input type="text" name="tieu_de" required maxlength="255"
+                 placeholder="VD: Thông báo chia nhóm bài tập lớn tuần 4..."
+                 class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-secondary">Nội dung chi tiết <span class="text-danger">*</span></label>
+          <textarea name="noi_dung" rows="3" required
+                    placeholder="Nhập nội dung dặn dò sinh viên..."
+                    class="form-control"></textarea>
+        </div>
+        <div class="d-flex justify-content-end">
+          <button type="submit" class="btn btn-primary fw-semibold px-4">
+            <i class="bi bi-send-fill me-1"></i> Đăng thông báo
+          </button>
+        </div>
+      </form>
     </div>
     {% endif %}
+
+    <!-- Danh sách thông báo -->
+    <div class="d-flex flex-column gap-3">
+      {% for tb in ds_thong_bao %}
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+            <div>
+              <h6 class="fw-bold text-dark mb-1">{{ tb.tieuDe }}</h6>
+              <div class="text-muted small">
+                <i class="bi bi-person-circle me-1"></i>{{ tb.nguoiDang.maTaiKhoan.hoTen }}
+                · <i class="bi bi-clock ms-1 me-1"></i>{{ tb.ngayDang|date:"d/m/Y H:i" }}
+              </div>
+            </div>
+
+            {% if co_quyen_dang %}
+            <div class="d-flex gap-1">
+              <button type="button" class="btn btn-sm btn-outline-secondary"
+                      data-bs-toggle="modal" data-bs-target="#modalSuaTB{{ tb.maThongBao }}" title="Sửa thông báo">
+                <i class="bi bi-pencil-square"></i>
+              </button>
+              <form method="POST" action="{% url 'class_ops:xoa_thong_bao' lop.maLopHocPhan tb.maThongBao %}"
+                    onsubmit="return confirm('Bạn chắc chắn muốn xóa thông báo này?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa thông báo">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+            </div>
+            {% endif %}
+          </div>
+
+          <p class="text-secondary mb-0 mt-2" style="white-space: pre-line;">{{ tb.noiDung }}</p>
+        </div>
+      </div>
+
+      {% if co_quyen_dang %}
+      <!-- Modal Sửa thông báo -->
+      <div class="modal fade" id="modalSuaTB{{ tb.maThongBao }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content border-0 shadow rounded-4">
+            <form method="POST" action="{% url 'class_ops:sua_thong_bao' lop.maLopHocPhan tb.maThongBao %}">
+              {% csrf_token %}
+              <div class="modal-header border-bottom">
+                <h6 class="modal-title fw-bold">Chỉnh sửa thông báo</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">Tiêu đề</label>
+                  <input type="text" name="tieu_de" value="{{ tb.tieuDe }}" required class="form-control">
+                </div>
+                <div>
+                  <label class="form-label small fw-semibold">Nội dung</label>
+                  <textarea name="noi_dung" rows="4" required class="form-control">{{ tb.noiDung }}</textarea>
+                </div>
+              </div>
+              <div class="modal-footer border-top">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary fw-semibold">Lưu thay đổi</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      {% empty %}
+      <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+        Chưa có thông báo nào trong lớp học phần này.
+      </div>
+      {% endfor %}
+    </div>
   </div>
+
+  <!-- CỘT PHẢI: ĐƠN XIN VẮNG MẶT (MOD-06-04 -> MOD-06-06) -->
+  <div class="col-12 col-lg-5">
+    {% if current_user.vaiTro == 'sinh_vien' %}
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white border-bottom py-3 px-4">
+        <h6 class="fw-bold text-dark mb-0">
+          <i class="bi bi-calendar-x-fill text-warning me-2"></i>Gửi đơn xin vắng mặt
+        </h6>
+      </div>
+      <form method="POST" action="{% url 'class_ops:gui_xin_vang' lop.maLopHocPhan %}" class="card-body p-4">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-secondary">Ngày xin vắng <span class="text-danger">*</span></label>
+          <input type="date" name="ngay_vang" required class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-secondary">Lý do xin vắng <span class="text-danger">*</span></label>
+          <textarea name="ly_do" rows="2" required
+                    placeholder="Ghi rõ lý do chính đáng (ốm đau, việc gia đình...)"
+                    class="form-control"></textarea>
+        </div>
+        <button type="submit" class="btn btn-warning text-dark fw-semibold w-100">
+          <i class="bi bi-envelope-paper me-1"></i> Nộp đơn xin vắng
+        </button>
+      </form>
+    </div>
+    {% endif %}
+
+    <!-- Danh sách đơn xin vắng -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+      <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold text-dark mb-0">
+          <i class="bi bi-clipboard-check text-primary me-2"></i>
+          {% if co_quyen_dang %}Đơn xin vắng của sinh viên{% else %}Lịch sử đơn xin vắng của bạn{% endif %}
+        </h6>
+        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill">{{ ds_yeu_cau_vang|length }}</span>
+      </div>
+
+      <div class="list-group list-group-flush">
+        {% for yc in ds_yeu_cau_vang %}
+        <div class="list-group-item p-3 px-4">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+            <div>
+              <div class="fw-semibold text-dark small">
+                {{ yc.maSinhVien.maTaiKhoan.hoTen }}
+                <span class="text-muted fw-normal">({{ yc.maSinhVien.maSinhVien }})</span>
+              </div>
+              <div class="text-primary small fw-medium">
+                <i class="bi bi-calendar-event me-1"></i>Ngày vắng: {{ yc.ngayVang|date:"d/m/Y" }}
+              </div>
+            </div>
+
+            {% if yc.trangThai == 'cho_duyet' %}
+              <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-2.5 py-1">Chờ duyệt</span>
+            {% elif yc.trangThai == 'chap_nhan' %}
+              <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-2.5 py-1">Chấp nhận</span>
+            {% else %}
+              <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis px-2.5 py-1">Từ chối</span>
+            {% endif %}
+          </div>
+
+          <p class="small text-secondary mb-2">{{ yc.lyDo }}</p>
+
+          {% if co_quyen_dang and yc.trangThai == 'cho_duyet' %}
+          <div class="d-flex gap-2 mt-2">
+            <form method="POST" action="{% url 'class_ops:duyet_xin_vang' lop.maLopHocPhan yc.maYeuCau %}" class="flex-fill">
+              {% csrf_token %}
+              <input type="hidden" name="quyet_dinh" value="chap_nhan">
+              <button type="submit" class="btn btn-sm btn-success w-100 fw-medium">
+                <i class="bi bi-check-lg me-1"></i>Duyệt
+              </button>
+            </form>
+            <form method="POST" action="{% url 'class_ops:duyet_xin_vang' lop.maLopHocPhan yc.maYeuCau %}" class="flex-fill">
+              {% csrf_token %}
+              <input type="hidden" name="quyet_dinh" value="tu_choi">
+              <button type="submit" class="btn btn-sm btn-outline-danger w-100 fw-medium">
+                <i class="bi bi-x-lg me-1"></i>Từ chối
+              </button>
+            </form>
+          </div>
+          {% elif yc.nguoiDuyet %}
+          <div class="text-muted" style="font-size: 0.75rem;">
+            Xử lý bởi {{ yc.nguoiDuyet.maTaiKhoan.hoTen }} lúc {{ yc.ngayDuyet|date:"d/m/Y H:i" }}
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}
+        <div class="p-4 text-center text-muted small">
+          Chưa có đơn xin vắng mặt nào.
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
