@@ -2,47 +2,114 @@
 {% block title %}Danh sách không gian làm việc nhóm{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h4 class="fw-bold text-primary mb-0">Không gian làm việc nhóm của tôi</h4>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        {% if che_do_chon_lop %}
+            <h4 class="fw-bold text-primary mb-1">Chọn lớp học phần</h4>
+            <p class="text-muted small mb-0">Chọn một lớp học phần bên dưới để theo dõi bảng Kanban của từng nhóm.</p>
+        {% elif lop_dang_chon %}
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <a href="{% url 'kanban:danh_sach' %}" class="btn btn-outline-secondary btn-sm">
+                    &larr; Chọn lớp khác
+                </a>
+                <h4 class="fw-bold text-primary mb-0">{{ lop_dang_chon.tenLopHocPhan }}</h4>
+            </div>
+            <p class="text-muted small mb-0">
+                Mã lớp: <strong>{{ lop_dang_chon.kyHieuLop }}</strong> &bull; Học kỳ: {{ lop_dang_chon.hocKy }} ({{ lop_dang_chon.namHoc }})
+            </p>
+        {% else %}
+            <h4 class="fw-bold text-primary mb-0">Không gian làm việc nhóm của tôi</h4>
+        {% endif %}
+    </div>
 </div>
 
-<div class="row g-3">
-    {% for item in ket_qua %}
-    <div class="col-md-6">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <div>
-                        <h5 class="card-title fw-bold mb-1">{{ item.nhom.tenNhom }}</h5>
-                        <p class="text-muted small mb-0">Lớp: {{ item.nhom.maLopHocPhan.tenLopHocPhan }}</p>
+{% if che_do_chon_lop %}
+    <div class="row g-3">
+        {% for item in ds_lop_info %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                            {{ item.lop.kyHieuLop }}
+                        </span>
+                        {% if item.tre_han > 0 %}
+                            <span class="badge bg-danger">{{ item.tre_han }} việc trễ hạn</span>
+                        {% else %}
+                            <span class="badge bg-success">Đúng tiến độ</span>
+                        {% endif %}
                     </div>
-                    {% if item.tre_han > 0 %}
-                        <span class="badge bg-danger">{{ item.tre_han }} việc trễ hạn</span>
-                    {% else %}
-                        <span class="badge bg-success">Đúng tiến độ</span>
-                    {% endif %}
-                </div>
 
-                <div class="my-3">
-                    <div class="d-flex justify-content-between small mb-1">
-                        <span>Tiến độ hoàn thành ({{ item.tong_nv }} nhiệm vụ)</span>
-                        <strong>{{ item.tien_do_tb }}%</strong>
-                    </div>
-                    <div class="progress" style="height: 8px;">
-                        <div class="progress-bar bg-primary" style="width: {{ item.tien_do_tb|stringformat:'f' }}%;"></div>
-                    </div>
-                </div>
+                    <h5 class="card-title fw-bold mb-1">{{ item.lop.tenLopHocPhan }}</h5>
+                    <p class="text-muted small mb-3">
+                        Học kỳ {{ item.lop.hocKy }} &bull; Năm học {{ item.lop.namHoc }}
+                    </p>
 
-                <a href="{% url 'kanban:board' item.nhom.maNhom %}" class="btn btn-primary btn-sm w-100">
-                    Mở bảng Kanban
-                </a>
+                    <div class="d-flex justify-content-between small text-muted bg-light rounded px-3 py-2 mb-3 mt-auto">
+                        <span>Số nhóm: <strong class="text-dark">{{ item.so_nhom }}</strong></span>
+                        <span>Tổng nhiệm vụ: <strong class="text-dark">{{ item.tong_nv }}</strong></span>
+                    </div>
+
+                    <a href="?lop={{ item.lop.pk }}" class="btn btn-primary btn-sm w-100">
+                        Xem danh sách nhóm &rarr;
+                    </a>
+                </div>
             </div>
         </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="alert alert-info">Bạn chưa được phân công phụ trách lớp học phần nào.</div>
+        </div>
+        {% endfor %}
     </div>
-    {% empty %}
-    <div class="col-12">
-        <div class="alert alert-info">Bạn chưa tham gia nhóm học tập nào.</div>
+{% else %}
+    <div class="row g-3">
+        {% for item in ket_qua %}
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <h5 class="card-title fw-bold mb-1">{{ item.nhom.tenNhom }}</h5>
+                            <p class="text-muted small mb-0">
+                                Lớp: {{ item.nhom.maLopHocPhan.tenLopHocPhan }}
+                                {% if item.so_tv %} &bull; {{ item.so_tv }} thành viên{% endif %}
+                            </p>
+                        </div>
+                        {% if item.tre_han > 0 %}
+                            <span class="badge bg-danger">{{ item.tre_han }} việc trễ hạn</span>
+                        {% else %}
+                            <span class="badge bg-success">Đúng tiến độ</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="my-3 mt-auto">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>Tiến độ hoàn thành ({{ item.tong_nv }} nhiệm vụ)</span>
+                            <strong>{{ item.tien_do_tb }}%</strong>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-primary" style="width: {{ item.tien_do_tb|stringformat:'f' }}%;"></div>
+                        </div>
+                    </div>
+
+                    <a href="{% url 'kanban:board' item.nhom.maNhom %}" class="btn btn-primary btn-sm w-100">
+                        Mở bảng Kanban
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="alert alert-info">
+                {% if lop_dang_chon %}
+                    Lớp học phần này chưa có nhóm học tập nào được tạo.
+                {% else %}
+                    Bạn chưa tham gia nhóm học tập nào.
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
     </div>
-    {% endfor %}
-</div>
+{% endif %}
 {% endblock %}
