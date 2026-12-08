@@ -196,11 +196,18 @@ class NhomHocTap(models.Model):
     maNhom = models.BigAutoField(primary_key=True)
     maLopHocPhan = models.ForeignKey(LopHocPhan, on_delete=models.RESTRICT, db_column='maLopHocPhan')
     tenNhom = models.CharField(max_length=120)
+    soThanhVienToiDa = models.PositiveSmallIntegerField(default=6)
     luuTru = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'nhomhoctap'
         unique_together = (('maNhom', 'maLopHocPhan'), ('maLopHocPhan', 'tenNhom'))
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(soThanhVienToiDa__gte=2) & Q(soThanhVienToiDa__lte=15),
+                name='chk_nhom_sothanhvientoida'
+            )
+        ]
 
 
 class ThanhVienNhom(models.Model):

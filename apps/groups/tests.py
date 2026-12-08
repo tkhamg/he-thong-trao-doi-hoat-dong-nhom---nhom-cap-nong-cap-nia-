@@ -8,6 +8,7 @@ from core.models import (
     HocKy, LopHocPhan, ThamGiaLop,
     NhomHocTap, ThanhVienNhom, BangCongViec, CotCongViec, NhiemVu, PhanCongNhiemVu
 )
+from apps.groups.views import SO_THANH_VIEN_MAC_DINH
 
 
 class GroupsBusinessRulesTestCase(TestCase):
@@ -66,6 +67,7 @@ class GroupsBusinessRulesTestCase(TestCase):
         self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {'ten_nhom': 'Nhóm 01'})
 
         nhom = NhomHocTap.objects.get(tenNhom='Nhóm 01')
+        self.assertEqual(nhom.soThanhVienToiDa, SO_THANH_VIEN_MAC_DINH)
         bang = BangCongViec.objects.get(maNhom=nhom)
         cot_names = list(CotCongViec.objects.filter(maBang=bang).order_by('thuTu').values_list('tenCot', flat=True))
         self.assertEqual(cot_names, ['Cần làm', 'Đang làm', 'Hoàn thành'])
@@ -116,7 +118,7 @@ class GroupsBusinessRulesTestCase(TestCase):
         self.assertFalse(ThanhVienNhom.objects.filter(maNhom=nhom, maSinhVien=self.sv_duyet).exists())
 
     def test_04_khoa_thao_tac_khi_luu_tru(self):
-        """MOD-03-06: Khi luuTru=True, mọi thao tác tham gia/thêm/gỡ thành viên đều bị chặn"""
+        """MOD-03-06: Khi luuTru=True, mọi thao tác tham gia/thêm/gỡ/sửa/xóa đều bị chặn"""
         nhom = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Lưu Trữ', luuTru=True)
 
         self._login_session(self.tk_sv_duyet)
@@ -127,17 +129,112 @@ class GroupsBusinessRulesTestCase(TestCase):
         self.client.post(reverse('groups:quan_ly_thanh_vien', args=[nhom.pk]), {'ma_sv': self.sv_duyet.pk})
         self.assertFalse(ThanhVienNhom.objects.filter(maNhom=nhom, maSinhVien=self.sv_duyet).exists())
 
+        self.client.post(reverse('groups:sua_ten_nhom', args=[nhom.pk]), {'ten_nhom': 'Tên Bị Chặn'})
+        nhom.refresh_from_db()
+        self.assertEqual(nhom.tenNhom, 'Nhóm Lưu Trữ')
+
     def test_05_chan_giang_vien_khac_lop(self):
-        """MOD-03-01..06: Giảng viên khác không phụ trách lớp không được tạo, thêm/gỡ hoặc lưu trữ nhóm"""
+        """MOD-03-01..06: Giảng viên khác không phụ trách lớp không được thao tác trên nhóm"""
         nhom = NhomHocTap.objects.create(maLopHocPhan=self.lop, tenNhom='Nhóm Lớp 1', luuTru=False)
 
         self._login_session(self.tk_gv_khac)
         self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {'ten_nhom': 'Nhóm Trái Phép'})
         self.assertFalse(NhomHocTap.objects.filter(tenNhom='Nhóm Trái Phép').exists())
 
-        self.client.post(reverse('groups:quan_ly_thanh_vien', args=[nhom.pk]), {'ma_sv': self.sv_duyet.pk})
-        self.assertFalse(ThanhVienNhom.objects.filter(maNhom=nhom, maSinhVien=self.sv_duyet).exists())
+        self.client.post(reverse('groups:sua_ten_nhom', args=[nhom.pk]), {'ten_nhom': 'Đổi Tên Trái Phép'})
+        nhom.refresh_from_db()
+        self.assertEqual(nhom.tenNhom, 'Nhóm Lớp 1')
+
+        self.client.post(reverse('groups:xoa_nhom', args=[nhom.pk]))
+        self.assertTrue(NhomHocTap.objects.filter(pk=nhom.pk).exists())
 
         self.client.post(reverse('groups:luu_tru_nhom', args=[nhom.pk]))
         nhom.refresh_from_db()
         self.assertFalse(nhom.luuTru)
+
+    def test_06_student_must_confirm_group_join_and_sees_leave_warning(self):
+        """Giao diện sinh viên phải hiển thị hộp thoại xác nhận và cảnh báo không thể tự rời nhóm"""
+        nhom = NhomHocTap.objects.create(
+            maLopHocPhan=self.lop,
+            tenNhom='Nhóm xác nhận',
+            luuTru=False,
+        )
+        self._login_session(self.tk_sv_duyet)
+
+        response = self.client.get(
+            reverse('groups:danh_sach_nhom', args=[self.lop.pk])
+        )
+
+        self.assertContains(response, 'Xác nhận tham gia nhóm')
+        self.assertContains(response, 'không thể tự ý rời nhóm')
+        self.assertContains(
+            response,
+            reverse('groups:tham_gia_nhom', args=[nhom.pk]),
+        )
+
+    def test_07_sua_ten_nhom_va_dong_bo_ten_bang(self):
+        """Giảng viên phụ trách đổi tên nhóm phải cập nhật cả tên BangCongViec và chống trùng tên"""
+        self._login_session(self.tk_gv)
+        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {'ten_nhom': 'Nhóm Cũ'})
+        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {'ten_nhom': 'Nhóm Đã Có'})
+        nhom = NhomHocTap.objects.get(tenNhom='Nhóm Cũ')
+
+        # Thử đổi sang tên trùng với nhóm khác trong lớp -> phải từ chối
+        self.client.post(reverse('groups:sua_ten_nhom', args=[nhom.pk]), {'ten_nhom': 'Nhóm Đã Có'})
+        nhom.refresh_from_db()
+        self.assertEqual(nhom.tenNhom, 'Nhóm Cũ')
+
+        # Đổi sang tên hợp lệ -> thành công và đồng bộ tên BangCongViec
+        self.client.post(reverse('groups:sua_ten_nhom', args=[nhom.pk]), {'ten_nhom': 'Nhóm Mới'})
+        nhom.refresh_from_db()
+        bang = BangCongViec.objects.get(maNhom=nhom)
+        self.assertEqual(nhom.tenNhom, 'Nhóm Mới')
+        self.assertIn('Nhóm Mới', bang.tenBang)
+
+    def test_08_xoa_nhom_chi_cho_phep_khi_chua_co_du_lieu(self):
+        """Chỉ xóa được nhóm rỗng; nhóm đã có thành viên bị chặn xóa để bảo toàn lịch sử"""
+        self._login_session(self.tk_gv)
+        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {'ten_nhom': 'Nhóm Rỗng'})
+        nhom_rong = NhomHocTap.objects.get(tenNhom='Nhóm Rỗng')
+
+        self.client.post(reverse('groups:xoa_nhom', args=[nhom_rong.pk]))
+        self.assertFalse(NhomHocTap.objects.filter(pk=nhom_rong.pk).exists())
+
+        # Nhóm có thành viên thì không được xóa
+        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {'ten_nhom': 'Nhóm Có SV'})
+        nhom_co_sv = NhomHocTap.objects.get(tenNhom='Nhóm Có SV')
+        ThanhVienNhom.objects.create(
+            maNhom=nhom_co_sv, maSinhVien=self.sv_duyet, maLopHocPhan=self.lop, trangThaiLop='da_duyet'
+        )
+        self.client.post(reverse('groups:xoa_nhom', args=[nhom_co_sv.pk]))
+        self.assertTrue(NhomHocTap.objects.filter(pk=nhom_co_sv.pk).exists())
+
+    def test_09_gioi_han_so_thanh_vien_toi_da(self):
+        """Giảng viên chọn giới hạn 3 thành viên lúc tạo nhóm; người thứ 4 bị chặn ở cả 2 luồng"""
+        self._login_session(self.tk_gv)
+        self.client.post(
+            reverse('groups:tao_nhom', args=[self.lop.pk]),
+            {'ten_nhom': 'Nhóm Giới Hạn 3', 'so_thanh_vien_toi_da': 3}
+        )
+        nhom = NhomHocTap.objects.get(tenNhom='Nhóm Giới Hạn 3')
+        self.assertEqual(nhom.soThanhVienToiDa, 3)
+
+        for i in range(3):
+            tk = TaiKhoan.objects.create(
+                email=f'sv_limit_{i}@ued.udn.vn', matKhauBam='123', hoTen=f'SV {i}', vaiTro='sinh_vien'
+            )
+            sv = HoSoSinhVien.objects.create(maTaiKhoan=tk, maSinhVien=f'24SPT90{i}')
+            ThamGiaLop.objects.create(maLopHocPhan=self.lop, maSinhVien=sv, trangThai='da_duyet')
+            ThanhVienNhom.objects.create(
+                maNhom=nhom, maSinhVien=sv, maLopHocPhan=self.lop, trangThaiLop='da_duyet'
+            )
+
+        # Sinh viên thứ 4 tự tham gia -> bị chặn
+        self._login_session(self.tk_sv_duyet)
+        self.client.post(reverse('groups:tham_gia_nhom', args=[nhom.pk]))
+        self.assertEqual(ThanhVienNhom.objects.filter(maNhom=nhom).count(), 3)
+
+        # Giảng viên cố thêm sinh viên thứ 4 -> cũng bị chặn
+        self._login_session(self.tk_gv)
+        self.client.post(reverse('groups:quan_ly_thanh_vien', args=[nhom.pk]), {'ma_sv': self.sv_duyet.pk})
+        self.assertEqual(ThanhVienNhom.objects.filter(maNhom=nhom).count(), 3)
