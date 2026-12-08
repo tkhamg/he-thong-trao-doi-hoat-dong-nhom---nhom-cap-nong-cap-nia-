@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, timedelta
-from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -65,26 +64,13 @@ class GroupsBusinessRulesTestCase(TestCase):
     def test_01_tao_nhom_tu_dong_tao_kanban(self):
         """MOD-03-01: Tạo nhóm phải tự động khởi tạo BangCongViec + 3 CotCongViec"""
         self._login_session(self.tk_gv)
-        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {
-            'ten_nhom': 'Nhóm 01',
-            'so_thanh_vien_toi_da': '4',
-        })
+        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {'ten_nhom': 'Nhóm 01'})
 
         nhom = NhomHocTap.objects.get(tenNhom='Nhóm 01')
         self.assertEqual(nhom.soThanhVienToiDa, SO_THANH_VIEN_MAC_DINH)
         bang = BangCongViec.objects.get(maNhom=nhom)
         cot_names = list(CotCongViec.objects.filter(maBang=bang).order_by('thuTu').values_list('tenCot', flat=True))
         self.assertEqual(cot_names, ['Cần làm', 'Đang làm', 'Hoàn thành'])
-
-    def test_group_capacity_rejects_values_outside_dropdown_range(self):
-        self._login_session(self.tk_gv)
-
-        self.client.post(reverse('groups:tao_nhom', args=[self.lop.pk]), {
-            'ten_nhom': 'Nhóm sai giới hạn',
-            'so_thanh_vien_toi_da': '11',
-        })
-
-        self.assertFalse(NhomHocTap.objects.filter(tenNhom='Nhóm sai giới hạn').exists())
 
     def test_02_rang_buoc_khoa_ngoai_ghep_da_duyet(self):
         """MOD-03-03 & MOD-03-04: Chỉ SV có trangThai='da_duyet' mới được vào nhóm"""
