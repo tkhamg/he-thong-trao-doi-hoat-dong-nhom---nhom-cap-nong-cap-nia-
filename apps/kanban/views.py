@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.contrib import messages
 from core.models import (
-    NhomHocTap, ThanhVienNhom, BangCongViec, CotCongViec,
+    LopHocPhan, NhomHocTap, ThanhVienNhom, BangCongViec, CotCongViec,
     NhiemVu, PhanCongNhiemVu, LichSuNhiemVu, PhienDangNhap
 )
 
@@ -22,12 +22,7 @@ ALLOWED_EVIDENCE_EXTS = {
 MAX_EVIDENCE_SIZE = 20 * 1024 * 1024  # 20 MB
 
 
-# ==============================================================================
-# CÁC HÀM KIỂM TRA XÁC THỰC, PHÂN QUYỀN & TÍNH TOÁN ĐÓNG GÓP NỘI BỘ
-# ==============================================================================
-
 def _lay_nguoi_thao_tac(request):
-    """Lấy TaiKhoan đang đăng nhập hợp lệ từ session (đồng bộ với apps/accounts)."""
     ma_phien = request.session.get('ma_phien')
     if not ma_phien:
         return None
@@ -43,7 +38,6 @@ def _lay_nguoi_thao_tac(request):
 
 
 def _la_giang_vien_phu_trach(nguoi_dung, nhom):
-    """Chỉ xác nhận đúng Giảng viên phụ trách lớp chứa nhóm, không gộp Admin."""
     if not nguoi_dung:
         return False
     return (
@@ -54,7 +48,6 @@ def _la_giang_vien_phu_trach(nguoi_dung, nhom):
 
 
 def _la_sinh_vien_trong_nhom(nguoi_dung, nhom):
-    """Kiểm tra sinh viên có phải thành viên hiện hành của nhóm hay không."""
     if not nguoi_dung or nguoi_dung.vaiTro != 'sinh_vien':
         return False
     if hasattr(nguoi_dung, 'hososinhvien'):
@@ -67,20 +60,17 @@ def _la_sinh_vien_trong_nhom(nguoi_dung, nhom):
 
 
 def _co_quyen_xem_nhom(nguoi_dung, nhom):
-    """Thành viên hiện hành của nhóm, giảng viên phụ trách lớp hoặc quản trị viên."""
     if nguoi_dung and nguoi_dung.vaiTro == 'quan_tri_vien':
         return True
     return _la_giang_vien_phu_trach(nguoi_dung, nhom) or _la_sinh_vien_trong_nhom(nguoi_dung, nhom)
 
 
 def _tinh_tien_do_nhom(nhom):
-    """MOD-04-11: Tính trung bình cộng tiến độ các nhiệm vụ trong nhóm."""
     tb = NhiemVu.objects.filter(maNhom=nhom).aggregate(tb=Avg('tienDo'))['tb']
     return round(tb or 0, 1)
 
 
 def _tinh_dong_gop_thanh_vien(nhom):
-    """Tự động tính tỷ lệ % đóng góp của từng thành viên dựa trên tiến độ công việc được giao."""
     ds_tv = ThanhVienNhom.objects.filter(
         maNhom=nhom, trangThaiLop='da_duyet'
     ).select_related('maSinhVien__maTaiKhoan')
@@ -121,7 +111,6 @@ def _tinh_dong_gop_thanh_vien(nhom):
 
 
 def _trich_xuat_minh_chung(nv, nguoi_dung_id=None):
-    """Lấy danh sách link và tệp minh chứng chưa bị thu hồi từ lịch sử nhiệm vụ."""
     tat_ca_ls = list(nv.lichsunhiemvu_set.all())
     da_thu_hoi_ids = {
         ls.duLieuMoi.get('maLichSuBiThuHoi')
@@ -147,8 +136,67 @@ def _trich_xuat_minh_chung(nv, nguoi_dung_id=None):
     return ds_minh_chung
 
 
+def _dinh_dang_lich_su(nv):
+    """Chuyển đổi bản ghi JSON lịch sử thành câu mô tả tiếng Việt ngắn gọn."""
+    ket_qua = []
+    for ls in nv.lichsunhiemvu_set.all():
+        dl = ls.duLieuMoi if isinstance(ls.duLieuMoi, dict) else {}
+        cu = ls.duLieuCu if isinstance(ls.duLieuCu, dict) else {}
+        hanh_dong = dl.get('hanhDong')
+
+        if hanh_dong == 'tao_moi':
+            han_str = ''
+            if dl.get('hanHoanThanh'):
+                dt = parse_datetime(dl['hanHoanThanh'])
+                if dt:
+                    han_str = f", hạn {timezone.localtime(dt).strftime('%d/%m %H:%M')}"
+            noi_dung = f"Tạo nhiệm vụ ở cột {dl.get('cot', 'Cần làm')} ({dl.get('tienDo', 0)}%{han_str})"
+        elif hanh_dong == 'thu_hoi_minh_chung':
+            ten_go = dl.get('tenTepDaGo') or 'minh chứng'
+            noi_dung = f"Gỡ minh chứng: {ten_go}"
+        else:
+            cac_phan = []
+            if 'cot' in dl:
+                cot_cu = cu.get('cot')
+                if cot_cu and cot_cu != dl['cot']:
+                    cac_phan.append(f"Chuyển cột: {cot_cu} → {dl['cot']}")
+                else:
+                    cac_phan.append(f"Cột: {dl['cot']}")
+            if 'tienDo' in dl:
+                td_cu = cu.get('tienDo')
+                if td_cu is not None and td_cu != dl['tienDo']:
+                    cac_phan.append(f"Tiến độ: {td_cu}% → {dl['tienDo']}%")
+                else:
+                    cac_phan.append(f"Tiến độ: {dl['tienDo']}%")
+            if 'hanHoanThanh' in dl:
+                if dl['hanHoanThanh']:
+                    dt = parse_datetime(dl['hanHoanThanh'])
+                    han_dep = timezone.localtime(dt).strftime('%d/%m/%Y %H:%M') if dt else dl['hanHoanThanh']
+                    cac_phan.append(f"Đặt hạn: {han_dep}")
+                else:
+                    cac_phan.append("Xóa hạn hoàn thành")
+            if 'tieuDe' in dl:
+                cac_phan.append(f"Đổi tiêu đề thành \"{dl['tieuDe']}\"")
+            if 'moTa' in dl:
+                cac_phan.append("Cập nhật mô tả")
+            if 'fileName' in dl:
+                cac_phan.append(f"Nộp tệp: {dl['fileName']}")
+            if 'linkMinhChung' in dl:
+                cac_phan.append("Nộp liên kết sản phẩm")
+            if 'lyDo' in dl:
+                cac_phan.append(dl['lyDo'])
+
+            noi_dung = " • ".join(cac_phan) if cac_phan else "Cập nhật thông tin"
+
+        ket_qua.append({
+            'nguoiThucHien': ls.nguoiThucHien.hoTen if ls.nguoiThucHien else 'Hệ thống',
+            'thoiDiem': timezone.localtime(ls.thoiDiem).strftime('%d/%m %H:%M'),
+            'noiDung': noi_dung,
+        })
+    return ket_qua
+
+
 def _dam_bao_bang_va_cot_mac_dinh(nhom):
-    """Khởi tạo bảng công việc duy nhất (1-1 với nhóm) và 3 cột mặc định nếu chưa có."""
     bang, created = BangCongViec.objects.get_or_create(
         maNhom=nhom,
         defaults={'tenBang': f'Bảng công việc - {nhom.tenNhom}'}
@@ -163,7 +211,6 @@ def _dam_bao_bang_va_cot_mac_dinh(nhom):
 
 
 def _parse_han_hoan_thanh(han_str):
-    """Chuyển chuỗi thời gian sang datetime có múi giờ chuẩn."""
     if not han_str:
         return None
     dt = parse_datetime(han_str)
@@ -172,52 +219,101 @@ def _parse_han_hoan_thanh(han_str):
     return dt
 
 
-# ==============================================================================
-# CÁC VIEW HIỂN THỊ GIAO DIỆN (MOD-04-04, MOD-04-11)
-# ==============================================================================
-
 def danh_sach_kanban(request):
-    """Danh sách các nhóm học tập và tiến độ tổng quan người dùng được phép xem."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         messages.warning(request, "Vui lòng đăng nhập để truy cập không gian Kanban.")
         return redirect('accounts:login')
 
-    if nguoi_dung.vaiTro == 'giang_vien' and hasattr(nguoi_dung, 'hosogiangvien'):
+    now = timezone.now()
+
+    # 1. Luồng dành riêng cho Giảng viên / Quản trị viên: Chọn Lớp học phần -> Chọn Nhóm
+    if nguoi_dung.vaiTro in ('giang_vien', 'quan_tri_vien'):
+        if nguoi_dung.vaiTro == 'giang_vien' and hasattr(nguoi_dung, 'hosogiangvien'):
+            ds_lop_qs = LopHocPhan.objects.filter(maGiangVien=nguoi_dung.hosogiangvien).order_by('-maLopHocPhan')
+        else:
+            ds_lop_qs = LopHocPhan.objects.all().order_by('-maLopHocPhan')
+
+        ma_lop_chon = request.GET.get('lop', '').strip()
+        lop_dang_chon = None
+        if ma_lop_chon.isdigit():
+            lop_dang_chon = ds_lop_qs.filter(pk=int(ma_lop_chon)).first()
+
+        # Nếu chưa chọn lớp -> hiển thị danh sách lớp học phần
+        if not lop_dang_chon:
+            ds_lop_info = []
+            for lop in ds_lop_qs:
+                nhom_lop_qs = NhomHocTap.objects.filter(maLopHocPhan=lop).exclude(tenNhom__iexact='Kênh chung lớp học phần')
+                nv_lop_qs = NhiemVu.objects.filter(maNhom__in=nhom_lop_qs)
+                ds_lop_info.append({
+                    'lop': lop,
+                    'so_nhom': nhom_lop_qs.count(),
+                    'tong_nv': nv_lop_qs.count(),
+                    'tre_han': nv_lop_qs.filter(hanHoanThanh__lt=now, tienDo__lt=100).count(),
+                })
+            return render(request, 'kanban/danh_sach.html', {
+                'nguoi_dung': nguoi_dung,
+                'che_do_chon_lop': True,
+                'ds_lop_info': ds_lop_info,
+            })
+
+        # Nếu đã chọn lớp -> hiển thị danh sách nhóm thuộc lớp đó
         ds_nhom = NhomHocTap.objects.select_related('maLopHocPhan').filter(
-            maLopHocPhan__maGiangVien=nguoi_dung.hosogiangvien
-        )
-    elif nguoi_dung.vaiTro == 'sinh_vien' and hasattr(nguoi_dung, 'hososinhvien'):
+            maLopHocPhan=lop_dang_chon
+        ).exclude(tenNhom__iexact='Kênh chung lớp học phần').order_by('maNhom')
+
+        ket_qua = []
+        for nhom in ds_nhom:
+            nv_qs = NhiemVu.objects.filter(maNhom=nhom)
+            so_tv = ThanhVienNhom.objects.filter(maNhom=nhom, trangThaiLop='da_duyet').count()
+            ket_qua.append({
+                'nhom': nhom,
+                'so_tv': so_tv,
+                'tong_nv': nv_qs.count(),
+                'tien_do_tb': round(nv_qs.aggregate(tb=Avg('tienDo'))['tb'] or 0, 1),
+                'tre_han': nv_qs.filter(hanHoanThanh__lt=now, tienDo__lt=100).count(),
+            })
+
+        return render(request, 'kanban/danh_sach.html', {
+            'nguoi_dung': nguoi_dung,
+            'che_do_chon_lop': False,
+            'lop_dang_chon': lop_dang_chon,
+            'ket_qua': ket_qua,
+        })
+
+    # 2. Luồng dành cho Sinh viên: Hiển thị trực tiếp các nhóm mình tham gia
+    if nguoi_dung.vaiTro == 'sinh_vien' and hasattr(nguoi_dung, 'hososinhvien'):
         nhom_ids = ThanhVienNhom.objects.filter(
             maSinhVien=nguoi_dung.hososinhvien,
             trangThaiLop='da_duyet'
         ).values_list('maNhom_id', flat=True)
-        ds_nhom = NhomHocTap.objects.select_related('maLopHocPhan').filter(maNhom__in=nhom_ids)
+        ds_nhom = NhomHocTap.objects.select_related('maLopHocPhan').filter(
+            maNhom__in=nhom_ids
+        ).exclude(tenNhom__iexact='Kênh chung lớp học phần')
     else:
-        ds_nhom = NhomHocTap.objects.select_related('maLopHocPhan').all()
+        ds_nhom = NhomHocTap.objects.none()
 
-    now = timezone.now()
     ket_qua = []
     for nhom in ds_nhom:
         nv_qs = NhiemVu.objects.filter(maNhom=nhom)
-        tong_nv = nv_qs.count()
-        tien_do_tb = round(nv_qs.aggregate(tb=Avg('tienDo'))['tb'] or 0, 1)
-        tre_han = nv_qs.filter(hanHoanThanh__lt=now, tienDo__lt=100).count()
+        so_tv = ThanhVienNhom.objects.filter(maNhom=nhom, trangThaiLop='da_duyet').count()
         ket_qua.append({
             'nhom': nhom,
-            'tong_nv': tong_nv,
-            'tien_do_tb': tien_do_tb,
-            'tre_han': tre_han,
+            'so_tv': so_tv,
+            'tong_nv': nv_qs.count(),
+            'tien_do_tb': round(nv_qs.aggregate(tb=Avg('tienDo'))['tb'] or 0, 1),
+            'tre_han': nv_qs.filter(hanHoanThanh__lt=now, tienDo__lt=100).count(),
         })
 
     return render(request, 'kanban/danh_sach.html', {
         'nguoi_dung': nguoi_dung,
+        'che_do_chon_lop': False,
+        'lop_dang_chon': None,
         'ket_qua': ket_qua,
     })
 
 
 def tien_do_nhom_giang_vien(request, ma_lop):
-    """Giảng viên theo dõi tiến độ và cảnh báo trễ hạn của các nhóm trong lớp học phần."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         messages.warning(request, "Vui lòng đăng nhập để xem báo cáo tiến độ.")
@@ -255,7 +351,6 @@ def tien_do_nhom_giang_vien(request, ma_lop):
 
 
 def kanban_board(request, ma_nhom):
-    """MOD-04-04 & MOD-04-11: Xem bảng Kanban, thống kê % đóng góp thành viên và lọc nhiệm vụ."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         messages.warning(request, "Vui lòng đăng nhập để truy cập bảng Kanban.")
@@ -289,6 +384,7 @@ def kanban_board(request, ma_nhom):
     du_lieu_cot = []
     ds_nv_tong_hop = []
     now = timezone.now()
+    min_han_hoan_thanh = timezone.localtime(now).strftime('%Y-%m-%dT%H:%M')
 
     for cot in cac_cot:
         nv_qs = NhiemVu.objects.filter(maCot=cot).select_related('nguoiTao').prefetch_related(
@@ -313,6 +409,7 @@ def kanban_board(request, ma_nhom):
             nv.quaHan = bool(nv.hanHoanThanh and nv.hanHoanThanh < now and nv.tienDo < 100)
             nv.dsMinhChung = _trich_xuat_minh_chung(nv, nguoi_dung.pk)
             nv.daCoMinhChung = len(nv.dsMinhChung) > 0
+            nv.dsLichSuDep = _dinh_dang_lich_su(nv)
             ds_nv_tong_hop.append(nv)
 
         du_lieu_cot.append({
@@ -341,16 +438,12 @@ def kanban_board(request, ma_nhom):
         'chi_cua_toi': chi_cua_toi,
         'tu_khoa': tu_khoa,
         'now': now,
+        'min_han_hoan_thanh': min_han_hoan_thanh,
     })
 
 
-# ==============================================================================
-# THIẾT LẬP BẢNG & CỘT CÔNG VIỆC (MOD-04-01, MOD-04-02, MOD-04-03 - CHỈ GIẢNG VIÊN)
-# ==============================================================================
-
 @require_POST
 def tao_bang_cong_viec(request, ma_nhom):
-    """MOD-04-01: Giảng viên tạo bảng công việc duy nhất cho nhóm."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
@@ -371,7 +464,6 @@ def tao_bang_cong_viec(request, ma_nhom):
 
 @require_POST
 def tao_cot(request, ma_nhom):
-    """MOD-04-02: Giảng viên tạo cột công việc mới trên bảng Kanban."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
@@ -402,7 +494,6 @@ def tao_cot(request, ma_nhom):
 
 @require_POST
 def doi_ten_cot(request, ma_nhom, ma_cot):
-    """MOD-04-03: Giảng viên cập nhật tên hoặc vị trí thứ tự cột công việc."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
@@ -449,17 +540,8 @@ def doi_ten_cot(request, ma_nhom, ma_cot):
     return JsonResponse({'ok': True, 'tenCot': cot.tenCot, 'thuTu': cot.thuTu})
 
 
-# ==============================================================================
-# TẠO, CẬP NHẬT & PHÂN CÔNG NHIỆM VỤ (MOD-04-05 ĐẾN MOD-04-10)
-# ==============================================================================
-
 @require_POST
 def tao_nhiem_vu(request, ma_nhom):
-    """
-    MOD-04-05:
-    - Giảng viên tạo nhiệm vụ lớn của lớp/nhóm và phân công thành viên.
-    - Thành viên trong nhóm tự tạo đầu việc chi tiết (nhiệm vụ nhỏ) để ghi nhận phần việc mình làm.
-    """
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
@@ -485,7 +567,7 @@ def tao_nhiem_vu(request, ma_nhom):
 
     now = timezone.now()
     if han_hoan_thanh and han_hoan_thanh < now:
-        return JsonResponse({'ok': False, 'error': 'Hạn hoàn thành không được trước thời điểm tạo.'}, status=400)
+        return JsonResponse({'ok': False, 'error': 'Thời gian hoàn thành phải tính từ hiện tại đến tương lai.'}, status=400)
 
     if la_gv:
         ds_ma_sv = list(dict.fromkeys([s.strip() for s in request.POST.getlist('nguoi_phu_trach') if s.strip()]))
@@ -557,10 +639,6 @@ def tao_nhiem_vu(request, ma_nhom):
 
 @require_POST
 def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
-    """
-    Cập nhật nhiệm vụ & nộp minh chứng sản phẩm trực tiếp trên thẻ Kanban:
-    - Bắt buộc nộp link hoặc file sản phẩm khi hoàn thành 100% hoặc chuyển sang cột Hoàn thành.
-    """
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
@@ -632,7 +710,6 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
         }
         thay_doi = {}
 
-        # Lưu tệp minh chứng nếu sinh viên có đính kèm
         if tep_minh_chung:
             thu_muc_luu = os.path.join(settings.MEDIA_ROOT, 'kanban_minh_chung', f'nhom_{nhom.maNhom}', f'nv_{nv.maNhiemVu}')
             os.makedirs(thu_muc_luu, exist_ok=True)
@@ -645,11 +722,9 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
         if link_minh_chung:
             thay_doi['linkMinhChung'] = link_minh_chung
 
-        # Kiểm tra thẻ đã có minh chứng hợp lệ trước đó hoặc vừa nộp lần này chưa
         da_co_minh_chung_cu = len(_trich_xuat_minh_chung(nv)) > 0
         hop_le_minh_chung = da_co_minh_chung_cu or bool(link_minh_chung or tep_minh_chung)
 
-        # 1. Cập nhật tiêu đề & mô tả cho đầu việc nhóm do sinh viên tạo
         if not la_nhiem_vu_cua_gv:
             tieu_de_moi = request.POST.get('tieu_de')
             if tieu_de_moi is not None:
@@ -666,7 +741,6 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
                     thay_doi['moTa'] = mo_ta_moi
                     nv.moTa = mo_ta_moi
 
-        # 2. Chuyển cột trạng thái
         da_doi_cot = False
         ma_cot_moi = request.POST.get('ma_cot')
         if ma_cot_moi and str(nv.maCot_id) != str(ma_cot_moi):
@@ -695,7 +769,6 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
                     nv.tienDo = 0
                     thay_doi['tienDo'] = 0
 
-        # 3. Cập nhật tiến độ hoàn thành 0-100%
         if 'tien_do' in request.POST:
             try:
                 td = int(request.POST.get('tien_do'))
@@ -729,13 +802,12 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
                 transaction.set_rollback(True)
                 return JsonResponse({'ok': False, 'error': 'Giá trị tiến độ không hợp lệ.'}, status=400)
 
-        # 4. Thời hạn hoàn thành
         if 'han_hoan_thanh' in request.POST:
             han_str = request.POST.get('han_hoan_thanh', '').strip()
             dt = _parse_han_hoan_thanh(han_str) if han_str else None
-            if dt and nv.ngayTao and dt < nv.ngayTao:
+            if dt and dt != nv.hanHoanThanh and dt < timezone.now():
                 transaction.set_rollback(True)
-                return JsonResponse({'ok': False, 'error': 'Hạn hoàn thành không được trước thời điểm tạo nhiệm vụ.'}, status=400)
+                return JsonResponse({'ok': False, 'error': 'Thời gian hoàn thành mới phải từ hiện tại đến tương lai.'}, status=400)
             if dt != nv.hanHoanThanh:
                 thay_doi['hanHoanThanh'] = dt.isoformat() if dt else None
                 nv.hanHoanThanh = dt
@@ -760,7 +832,6 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
 
 @require_POST
 def thu_hoi_minh_chung(request, ma_nhom, ma_nv, ma_ls):
-    """Sinh viên thu hồi (gỡ bỏ) minh chứng nộp nhầm của chính mình."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
@@ -791,7 +862,6 @@ def thu_hoi_minh_chung(request, ma_nhom, ma_nv, ma_ls):
         if da_thu_hoi:
             return JsonResponse({'ok': False, 'error': 'Minh chứng này đã được gỡ trước đó.'}, status=400)
 
-        # Xóa tệp vật lý trong thư mục media nếu có
         file_url = dl_goc.get('fileUrl', '')
         if file_url:
             media_prefix = settings.MEDIA_URL if settings.MEDIA_URL.startswith('/') else f'/{settings.MEDIA_URL}'
@@ -815,7 +885,6 @@ def thu_hoi_minh_chung(request, ma_nhom, ma_nv, ma_ls):
             }
         )
 
-        # Nếu sau khi gỡ không còn minh chứng nào mà thẻ đang 100% -> tự hạ về 90% (Đang làm)
         con_minh_chung = len(_trich_xuat_minh_chung(nv)) > 0
         if not con_minh_chung and (nv.tienDo == 100 or 'hoàn thành' in nv.maCot.tenCot.lower()):
             du_lieu_cu_nv = {'cot': nv.maCot.tenCot, 'tienDo': nv.tienDo}
@@ -837,7 +906,6 @@ def thu_hoi_minh_chung(request, ma_nhom, ma_nv, ma_ls):
 
 @require_POST
 def phan_cong_nhiem_vu(request, ma_nhom, ma_nv):
-    """MOD-04-07: Giảng viên phân công thêm một hoặc nhiều sinh viên vào nhiệm vụ."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
@@ -878,7 +946,6 @@ def phan_cong_nhiem_vu(request, ma_nhom, ma_nv):
 
 @require_POST
 def thu_hoi_phan_cong(request, ma_nhom, ma_nv):
-    """MOD-04-08: Giảng viên thu hồi phân công của sinh viên mà không xóa thẻ nhiệm vụ."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
@@ -920,7 +987,6 @@ def thu_hoi_phan_cong(request, ma_nhom, ma_nv):
 
 @require_GET
 def lich_su_nhiem_vu(request, ma_nhom, ma_nv):
-    """MOD-04-12: Giảng viên phụ trách xem dòng thời gian lịch sử thay đổi nhiệm vụ (chỉ đọc)."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
@@ -948,7 +1014,6 @@ def lich_su_nhiem_vu(request, ma_nhom, ma_nv):
 
 @require_POST
 def xoa_nhiem_vu(request, ma_nhom, ma_nv):
-    """Giảng viên xóa nhiệm vụ lớn mình tạo; Sinh viên xóa đầu việc nhỏ do sinh viên tạo."""
     nguoi_dung = _lay_nguoi_thao_tac(request)
     if not nguoi_dung:
         return JsonResponse({'ok': False, 'error': 'Phiên đăng nhập đã hết hạn.'}, status=401)
