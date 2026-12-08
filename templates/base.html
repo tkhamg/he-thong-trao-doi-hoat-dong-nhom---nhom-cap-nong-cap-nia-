@@ -235,7 +235,7 @@
                 </a>
                 <a href="/quan-tri/vai-tro/" class="nav-item-custom {% if 'vai-tro' in request.path %}active{% endif %}">
                     <span class="icon-box icon-purple"><i class="bi bi-person-gear"></i></span>
-                    <span>Phân quyền &amp; Vai trò</span>
+                    <span>Phân quyền & Vai trò</span>
                 </a>
 
                 <div class="menu-section-title">Quản lý đào tạo</div>
@@ -251,7 +251,7 @@
                 <div class="menu-section-title">Giám sát hệ thống</div>
                 <a href="/quan-tri/thong-bao/" class="nav-item-custom {% if 'thong-bao' in request.path %}active{% endif %}">
                     <span class="icon-box icon-amber"><i class="bi bi-megaphone-fill"></i></span>
-                    <span>Thông báo &amp; Đơn vắng</span>
+                    <span>Thông báo & Đơn vắng</span>
                 </a>
                 <a href="/quan-tri/nhat-ky/" class="nav-item-custom {% if 'nhat-ky' in request.path %}active{% endif %}">
                     <span class="icon-box icon-slate"><i class="bi bi-shield-lock-fill"></i></span>
@@ -266,8 +266,8 @@
 
             {% else %}
                 <!-- ===== GIẢNG VIÊN & SINH VIÊN ===== -->
-                <div class="menu-section-title">Học tập &amp; Giảng dạy</div>
-                <a href="{% if role == 'giang_vien' or '/giang-vien/' in request.path %}{% url 'courses:giang_vien_ds_lop' %}{% else %}{% url 'courses:sinh_vien_tham_gia' %}{% endif %}"
+                <div class="menu-section-title">Học tập & Giảng dạy</div>
+                <a href="{% if role == 'giang_vien' or '/giang-vien/' in request.path %}/courses/giang-vien/lop-hoc-phan/{% else %}/courses/sinh-vien/tham-gia-lop/{% endif %}"
                    class="nav-item-custom {% if '/courses/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-teal"><i class="bi bi-journal-bookmark-fill"></i></span>
                     <span>Lớp học phần</span>
@@ -284,15 +284,15 @@
                 </a>
                 <a href="#" class="nav-item-custom {% if '/collaboration/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-purple"><i class="bi bi-chat-square-text-fill"></i></span>
-                    <span>Thảo luận &amp; Tài liệu</span>
+                    <span>Thảo luận & Tài liệu</span>
                 </a>
 
-                <div class="menu-section-title">Lớp học &amp; Kết quả</div>
-                <a href="#" class="nav-item-custom {% if 'thong-bao' in request.path or 'vang' in request.path %}active{% endif %}">
+                <div class="menu-section-title">Lớp học & Kết quả</div>
+                <a href="/thong-bao/" class="nav-item-custom {% if 'thong-bao' in request.path or 'vang' in request.path %}active{% endif %}">
                     <span class="icon-box icon-amber"><i class="bi bi-megaphone-fill"></i></span>
-                    <span>Thông báo &amp; Đơn vắng</span>
+                    <span>Thông báo & Đơn vắng</span>
                 </a>
-                <a href="#" class="nav-item-custom {% if 'danh-gia' in request.path %}active{% endif %}">
+                <a href="/danh-gia/" class="nav-item-custom {% if 'danh-gia' in request.path %}active{% endif %}">
                     <span class="icon-box icon-rose"><i class="bi bi-award-fill"></i></span>
                     <span>Đánh giá đóng góp</span>
                 </a>
