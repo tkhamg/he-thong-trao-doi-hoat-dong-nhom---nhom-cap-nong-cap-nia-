@@ -2,7 +2,6 @@
 {% block title %}Bảng Kanban - {{ nhom.tenNhom }}{% endblock %}
 
 {% block content %}
-<!-- Header thông tin nhóm, Tiến độ tổng & Thống kê % đóng góp thành viên -->
 <div class="card shadow-sm mb-3">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -19,7 +18,7 @@
             </div>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <a href="{% url 'kanban:danh_sach' %}" class="btn btn-outline-dark btn-sm">
+                <a href="{% url 'kanban:danh_sach' %}{% if la_giang_vien %}?lop={{ nhom.maLopHocPhan_id }}{% endif %}" class="btn btn-outline-dark btn-sm">
                     &larr; Danh sách nhóm
                 </a>
                 {% if not nhom.luuTru %}
@@ -39,7 +38,6 @@
             </div>
         </div>
 
-        <!-- Thanh % hoàn thành chung của nhóm -->
         <div class="d-flex align-items-center gap-3 mb-3">
             <span class="fw-semibold small text-nowrap">Tiến độ nhóm: {{ tien_do_nhom }}%</span>
             <div class="progress flex-grow-1" style="height: 10px;">
@@ -47,7 +45,6 @@
             </div>
         </div>
 
-        <!-- Bảng tự động thống kê tỷ lệ % đóng góp của từng thành viên -->
         {% if dong_gop_thanh_vien %}
         <div class="bg-light rounded border p-2 mb-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -77,7 +74,6 @@
         </div>
         {% endif %}
 
-        <!-- Thanh bộ lọc nhiệm vụ (MOD-04-04 & MOD-04-11) -->
         <form method="GET" class="row g-2 align-items-center bg-light p-2 rounded border">
             <div class="col-md-4">
                 <input type="text" name="q" value="{{ tu_khoa }}" class="form-control form-control-sm"
@@ -111,7 +107,6 @@
         </form>
     </div>
 
-    <!-- Thanh chuyển Tab cùng trang -->
     <div class="card-footer bg-white pb-0 border-top-0">
         <ul class="nav nav-tabs">
             <li class="nav-item"><a class="nav-link active fw-semibold" href="#">Bảng Kanban</a></li>
@@ -121,7 +116,6 @@
     </div>
 </div>
 
-<!-- Bố cục Bảng Kanban nhiều cột -->
 <div class="row g-3 flex-nowrap overflow-auto pb-3">
     {% for item in du_lieu_cot %}
     <div class="col-md-4" style="min-width: 330px;">
@@ -175,7 +169,6 @@
 
                         <p class="card-text small text-muted mb-2">{{ nv.moTa|default:"Không có mô tả" }}</p>
 
-                        <!-- Danh sách thành viên được gán -->
                         <div class="mb-2 d-flex flex-wrap gap-1">
                             {% for sv in nv.danhSachPhuTrach %}
                                 <span class="badge bg-info text-dark fw-normal">{{ sv.maTaiKhoan.hoTen }}</span>
@@ -184,7 +177,6 @@
                             {% endfor %}
                         </div>
 
-                        <!-- Thanh tiến độ từng thẻ task -->
                         <div class="progress mb-2" style="height: 6px;">
                             <div class="progress-bar {% if nv.tienDo == 100 %}bg-success{% endif %}"
                                  style="width: {{ nv.tienDo }}%;"></div>
@@ -195,7 +187,6 @@
                             <span>Hoàn thành: {{ nv.hanHoanThanh|date:"d/m H:i"|default:"--" }}</span>
                         </div>
 
-                        <!-- Thanh công cụ thao tác nhanh trên thẻ: Chỉ SV trong nhóm mới được chuyển cột -->
                         <div class="d-flex justify-content-between align-items-center border-top pt-2 gap-1">
                             {% if not nhom.luuTru and la_sv_nhom and nv.duocGiaoChoToi or not nhom.luuTru and la_sv_nhom and not nv.doGiangVienGiao %}
                                 <form class="kanban-ajax-form d-flex gap-1" action="{% url 'kanban:cap_nhat_nhiem_vu' nhom.maNhom nv.maNhiemVu %}">
@@ -230,7 +221,6 @@
                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
                             <div class="modal-body">
-                                <!-- Khối hiển thị minh chứng sản phẩm đã nộp (cả GV và SV đều xem trực tiếp & tải được) -->
                                 <div class="bg-light border rounded p-3 mb-3">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <span class="fw-bold small text-uppercase text-primary">
@@ -329,11 +319,11 @@
                                         <div class="col-md-4">
                                             <label class="form-label fw-semibold">Thời gian hoàn thành</label>
                                             <input type="datetime-local" name="han_hoan_thanh"
-                                                   value="{{ nv.hanHoanThanh|date:'Y-m-d\TH:i' }}" class="form-control">
+                                                   min="{{ min_han_hoan_thanh }}"
+                                                   value="{{ nv.hanHoanThanh|date:'Y-m-d\TH:i' }}" class="form-control input-han-tuong-lai">
                                         </div>
                                     </div>
 
-                                    <!-- Khu vực nộp sản phẩm / minh chứng trực tiếp -->
                                     <div class="row g-3 mb-3 border-top pt-2">
                                         <div class="col-md-6">
                                             <label class="form-label fw-semibold small">
@@ -379,19 +369,25 @@
                                 {% endif %}
 
                                 {% if la_giang_vien %}
-                                <hr>
-                                <h6 class="fw-bold small text-uppercase text-muted mb-2">Lịch sử cập nhật nhiệm vụ</h6>
-                                <ul class="list-group list-group-flush small">
-                                    {% for ls in nv.lichsunhiemvu_set.all %}
-                                        <li class="list-group-item px-0">
-                                            <strong>{{ ls.nguoiThucHien.hoTen|default:"Hệ thống" }}</strong>
-                                            <span class="text-muted">({{ ls.thoiDiem|date:"d/m/Y H:i" }})</span>:
-                                            <code>{{ ls.duLieuMoi }}</code>
-                                        </li>
-                                    {% empty %}
-                                        <li class="list-group-item px-0 text-muted">Chưa có lịch sử chỉnh sửa.</li>
-                                    {% endfor %}
-                                </ul>
+                                <div class="mt-3 pt-3 border-top">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="fw-semibold small text-secondary">Lịch sử cập nhật</span>
+                                        <span class="badge bg-light text-secondary border fw-normal">{{ nv.dsLichSuDep|length }} hoạt động</span>
+                                    </div>
+                                    <div class="border rounded bg-white" style="max-height: 220px; overflow-y: auto;">
+                                        {% for ls in nv.dsLichSuDep %}
+                                            <div class="d-flex justify-content-between align-items-start gap-2 px-3 py-2 small {% if not forloop.last %}border-bottom{% endif %}">
+                                                <div>
+                                                    <span class="fw-semibold text-dark">{{ ls.nguoiThucHien }}</span>
+                                                    <span class="text-muted ms-1">{{ ls.noiDung }}</span>
+                                                </div>
+                                                <span class="text-muted text-nowrap" style="font-size: 0.75rem;">{{ ls.thoiDiem }}</span>
+                                            </div>
+                                        {% empty %}
+                                            <div class="px-3 py-2 text-muted small">Chưa có lịch sử chỉnh sửa.</div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
                                 {% endif %}
                             </div>
                         </div>
@@ -486,7 +482,7 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Thời gian hoàn thành</label>
-                    <input type="datetime-local" name="han_hoan_thanh" class="form-control">
+                    <input type="datetime-local" name="han_hoan_thanh" min="{{ min_han_hoan_thanh }}" class="form-control input-han-tuong-lai">
                 </div>
                 {% if la_giang_vien %}
                 <div class="mb-3">
@@ -509,7 +505,6 @@
 </div>
 {% endif %}
 
-<!-- Modal xem trực tiếp tài liệu PDF, Ảnh và Mã nguồn -->
 <div class="modal fade" id="modalXemMinhChung" tabindex="-1">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
@@ -523,8 +518,21 @@
 </div>
 
 <script>
+// Tự động cập nhật mốc thời gian tối thiểu là thời điểm hiện tại mỗi khi mở modal nhập hạn hoàn thành
+function capNhatMocThoiGianHienTai() {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    const minStr = now.toISOString().slice(0, 16);
+    document.querySelectorAll('.input-han-tuong-lai').forEach(inp => {
+        inp.min = minStr;
+    });
+}
+document.addEventListener('DOMContentLoaded', capNhatMocThoiGianHienTai);
+document.querySelectorAll('.modal').forEach(modalEl => {
+    modalEl.addEventListener('show.bs.modal', capNhatMocThoiGianHienTai);
+});
+
 async function xemMinhChungTrucTiep(url, tenTep, kieu) {
-    // Ẩn modal chi tiết đang mở để tránh xung đột chồng 2 lớp modal Bootstrap
     document.querySelectorAll('.modal.show').forEach(m => {
         if (m.id !== 'modalXemMinhChung') {
             bootstrap.Modal.getInstance(m)?.hide();
@@ -591,7 +599,6 @@ document.querySelectorAll('.kanban-ajax-form').forEach(form => {
     });
 });
 
-// Hỗ trợ kéo thả thẻ nhiệm vụ giữa các cột (Chỉ kích hoạt cho Sinh viên được giao / chủ đầu việc)
 const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
 let theDangKeo = null;
 
@@ -658,4 +665,4 @@ document.querySelectorAll('.kanban-dropzone').forEach(zone => {
     });
 });
 </script>
-{% endblock %} 
+{% endblock %}
