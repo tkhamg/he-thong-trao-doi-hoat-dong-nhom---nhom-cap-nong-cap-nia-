@@ -12,6 +12,7 @@ urlpatterns = [
     path('nhom/<int:ma_nhom>/cot/<int:ma_cot>/doi-ten/', views.doi_ten_cot, name='doi_ten_cot'),
     path('nhom/<int:ma_nhom>/nhiem-vu/tao/', views.tao_nhiem_vu, name='tao_nhiem_vu'),
     path('nhom/<int:ma_nhom>/nhiem-vu/<int:ma_nv>/cap-nhat/', views.cap_nhat_nhiem_vu, name='cap_nhat_nhiem_vu'),
+    path('nhom/<int:ma_nhom>/nhiem-vu/<int:ma_nv>/thu-hoi-minh-chung/<int:ma_ls>/', views.thu_hoi_minh_chung, name='thu_hoi_minh_chung'),
     path('nhom/<int:ma_nhom>/nhiem-vu/<int:ma_nv>/phan-cong/', views.phan_cong_nhiem_vu, name='phan_cong_nhiem_vu'),
     path('nhom/<int:ma_nhom>/nhiem-vu/<int:ma_nv>/thu-hoi-phan-cong/', views.thu_hoi_phan_cong, name='thu_hoi_phan_cong'),
     path('nhom/<int:ma_nhom>/nhiem-vu/<int:ma_nv>/lich-su/', views.lich_su_nhiem_vu, name='lich_su_nhiem_vu'),
