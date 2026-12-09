@@ -18,6 +18,7 @@ from core.models import (
     TinNhan,
 )
 from .preview import build_document_preview, guess_content_type, resolve_file_path
+from . import services
 
 
 def kiem_tra_quyen_phong(user, loai_phong, ma_doi_tuong):
@@ -51,29 +52,21 @@ class CollaborationHomeView(ActiveSessionMixin, View):
 
     def get(self, request):
         user = request.current_user
-        ds_nhom = []
-        ds_lop = []
-
-        if user.vaiTro == "giang_vien":
-            ds_lop = list(LopHocPhan.objects.filter(maGiangVien__maTaiKhoan=user))
-            ds_nhom = []
-        else:
-            nhom_ids = ThanhVienNhom.objects.filter(
-                maSinhVien__maTaiKhoan=user
-            ).values_list("maNhom_id", flat=True)
-            ds_nhom = list(
-                NhomHocTap.objects.filter(maNhom__in=nhom_ids).select_related("maLopHocPhan")
-            )
-
-            lop_ids = ThamGiaLop.objects.filter(
-                maSinhVien__maTaiKhoan=user,
-                trangThai="da_duyet",
-            ).values_list("maLopHocPhan_id", flat=True)
-            ds_lop = list(LopHocPhan.objects.filter(maLopHocPhan__in=lop_ids))
+        ds_nhom, ds_lop = services.lay_phong_cua_toi(user)
+        room_activity = services.lay_noi_dung_chua_xem(user, ds_nhom, ds_lop)
+        for nhom in ds_nhom:
+            activity = room_activity[("NHOM_HOC_TAP", nhom.maNhom)]
+            nhom.tin_nhan_moi = activity["tin_nhan"]
+            nhom.tai_lieu_moi = activity["tai_lieu"]
+        for lop in ds_lop:
+            activity = room_activity[("LOP_HOC_PHAN", lop.maLopHocPhan)]
+            lop.tin_nhan_moi = activity["tin_nhan"]
+            lop.tai_lieu_moi = activity["tai_lieu"]
 
         return render(request, "collaboration/home.html", {
             "ds_nhom": ds_nhom,
             "ds_lop": ds_lop,
+            "room_activity": room_activity,
         })
 
 
@@ -116,6 +109,17 @@ class CollaborationRoomView(ActiveSessionMixin, View):
 
         tab = request.GET.get("tab", "").strip().lower()
         active_tab = "files" if tab in ("files", "tai-lieu", "tai_lieu", "da-chia-se") else "posts"
+        services.danh_dau_phong_da_xem(
+            request.current_user,
+            loai_phong,
+            ma_doi_tuong,
+            active_tab,
+        )
+        room_activity = services.lay_noi_dung_chua_xem(
+            request.current_user,
+            [nhom] if nhom else [],
+            [lop] if lop else [],
+        ).get((loai_phong, int(ma_doi_tuong)), {"tin_nhan": 0, "tai_lieu": 0})
 
         return render(request, "collaboration/room.html", {
             "loai_phong": loai_phong,
@@ -125,6 +129,8 @@ class CollaborationRoomView(ActiveSessionMixin, View):
             "tai_lieu_list": tai_lieu_list,
             "current_user": request.current_user,
             "active_tab": active_tab,
+            "room_unread_messages": room_activity["tin_nhan"],
+            "room_unread_documents": room_activity["tai_lieu"],
         })
 
     def post(self, request, loai_phong, ma_doi_tuong):
@@ -187,6 +193,63 @@ class CollaborationRoomView(ActiveSessionMixin, View):
                 messages.error(request, "Vui lòng nhập tên tài liệu và chọn tệp hoặc dán liên kết.")
 
         return redirect("collaboration:room", loai_phong=loai_phong, ma_doi_tuong=ma_doi_tuong)
+
+
+class MarkRoomReadView(ActiveSessionMixin, View):
+    def post(self, request, loai_phong, ma_doi_tuong):
+        nhom, lop, hop_le = kiem_tra_quyen_phong(
+            request.current_user,
+            loai_phong,
+            ma_doi_tuong,
+        )
+        if not hop_le:
+            return JsonResponse({"error": "Bạn không có quyền truy cập kênh này."}, status=403)
+
+        tab = request.POST.get("tab", "")
+        if not services.danh_dau_phong_da_xem(
+            request.current_user,
+            loai_phong,
+            ma_doi_tuong,
+            tab,
+        ):
+            return JsonResponse({"error": "Tab không hợp lệ."}, status=400)
+
+        return JsonResponse({"ok": True})
+
+
+class CollaborationUnreadSummaryView(ActiveSessionMixin, View):
+    def get(self, request):
+        ds_nhom, ds_lop = services.lay_phong_cua_toi(request.current_user)
+        room_activity = services.lay_noi_dung_chua_xem(
+            request.current_user,
+            ds_nhom,
+            ds_lop,
+        )
+        tin_nhan_moi = sum(room["tin_nhan"] for room in room_activity.values())
+        tai_lieu_moi = sum(room["tai_lieu"] for room in room_activity.values())
+        rooms = [
+            {
+                "loai_phong": "NHOM_HOC_TAP",
+                "ma_doi_tuong": nhom.maNhom,
+                "ten_phong": nhom.tenNhom,
+                **room_activity[("NHOM_HOC_TAP", nhom.maNhom)],
+            }
+            for nhom in ds_nhom
+        ] + [
+            {
+                "loai_phong": "LOP_HOC_PHAN",
+                "ma_doi_tuong": lop.maLopHocPhan,
+                "ten_phong": lop.tenLopHocPhan,
+                **room_activity[("LOP_HOC_PHAN", lop.maLopHocPhan)],
+            }
+            for lop in ds_lop
+        ]
+        return JsonResponse({
+            "tin_nhan_moi": tin_nhan_moi,
+            "tai_lieu_moi": tai_lieu_moi,
+            "tong_noi_dung_moi": tin_nhan_moi + tai_lieu_moi,
+            "rooms": rooms,
+        })
 
 
 def _kiem_tra_quyen_tai_lieu(user, tai_lieu):

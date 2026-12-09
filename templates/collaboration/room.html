@@ -393,15 +393,22 @@
             </div>
         </div>
 
-        <ul class="nav teams-tabs" id="teamsChannelTabs" role="tablist">
+        <ul class="nav teams-tabs" id="teamsChannelTabs" role="tablist"
+            data-room-type="{{ loai_phong }}" data-room-id="{{ ma_doi_tuong }}">
             <li class="nav-item" role="presentation">
                 <button class="nav-link{% if active_tab != 'files' %} active{% endif %}" id="tab-posts-btn" data-bs-toggle="tab" data-bs-target="#tab-posts" type="button" role="tab">
                     Thảo luận
+                    <span class="badge rounded-pill bg-danger ms-1{% if not room_unread_messages %} d-none{% endif %}" data-room-unread="posts">
+                        {{ room_unread_messages }} mới
+                    </span>
                 </button>
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link{% if active_tab == 'files' %} active{% endif %}" id="tab-files-btn" data-bs-toggle="tab" data-bs-target="#tab-files" type="button" role="tab">
                     Đã chia sẻ <span class="badge bg-light text-secondary border ms-1">{{ tai_lieu_list|length }}</span>
+                    <span class="badge rounded-pill bg-primary ms-1{% if not room_unread_documents %} d-none{% endif %}" data-room-unread="files">
+                        {{ room_unread_documents }} mới
+                    </span>
                 </button>
             </li>
         </ul>
@@ -678,7 +685,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const likeBtn = document.getElementById('likeBtn');
     const errorBox = document.getElementById('chatError');
     const countEl = document.getElementById('msgCount');
-    const roomUrl = location.pathname + location.search;
+    let roomUrl = location.pathname + location.search;
     let sending = false;
 
     /* ---------- Nhóm tin nhắn liên tiếp, màu avatar, nhãn ngày ---------- */
@@ -812,7 +819,45 @@ document.addEventListener('DOMContentLoaded', function () {
             const url = new URL(location.href);
             url.searchParams.set('tab', tabKey);
             history.replaceState(null, '', url.pathname + url.search);
+            roomUrl = url.pathname + url.search;
             if (target === '#tab-posts') scrollBottom();
+
+            const csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
+            if (!csrfInput) return;
+            fetch("{% url 'collaboration:mark_room_read' loai_phong ma_doi_tuong %}", {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRFToken': csrfInput.value,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: new URLSearchParams({ tab: tabKey })
+            }).then(function (response) {
+                if (!response.ok) return;
+                const unreadBadge = document.querySelector('[data-room-unread="' + tabKey + '"]');
+                if (unreadBadge) {
+                    unreadBadge.textContent = '0 mới';
+                    unreadBadge.classList.add('d-none');
+                }
+                window.setTimeout(function () {
+                    const navBadge = document.getElementById('collaboration-unread-badge');
+                    if (navBadge) {
+                        fetch(navBadge.dataset.summaryUrl, {
+                            credentials: 'same-origin',
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                        }).then(function (summaryResponse) {
+                            return summaryResponse.ok ? summaryResponse.json() : null;
+                        }).then(function (summary) {
+                            if (!summary) return;
+                            navBadge.textContent = summary.tong_noi_dung_moi;
+                            navBadge.classList.toggle('d-none', summary.tong_noi_dung_moi === 0);
+                            navBadge.title = summary.tin_nhan_moi + ' tin nhắn mới · ' +
+                                summary.tai_lieu_moi + ' tài liệu mới';
+                        });
+                    }
+                }, 0);
+            });
         });
     });
 

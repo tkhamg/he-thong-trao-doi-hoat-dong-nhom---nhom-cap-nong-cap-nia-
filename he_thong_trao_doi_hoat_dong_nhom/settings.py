@@ -14,6 +14,11 @@ load_dotenv(BASE_DIR / '.env')
 # SECURITY WARNING: keep the secret key used in production secret!
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False').lower() in {'true', '1', 'yes'}
+APP_VERSION = os.getenv('APP_VERSION', 'Chưa khai báo')
+APP_ENVIRONMENT = os.getenv(
+    'APP_ENVIRONMENT',
+    'development' if DEBUG else 'production',
+)
 
 SECRET_KEY = os.getenv('SECRET_KEY')
 if not SECRET_KEY:
@@ -86,6 +91,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'apps.class_ops.context_processors.class_ops_notification_counts',
+                'apps.collaboration.context_processors.collaboration_notification_counts',
             ],
         },
     },

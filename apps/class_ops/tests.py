@@ -97,6 +97,32 @@ class CourseOperationsTests(TestCase):
         session['ma_phien'] = session_record.maPhien
         session.save()
 
+    def test_admin_can_view_system_information_page(self):
+        admin = TaiKhoan.objects.create(
+            email='admin-system@example.edu',
+            matKhauBam='unused',
+            hoTen='Quản trị viên',
+            vaiTro='quan_tri_vien',
+        )
+        self.login_as(admin)
+
+        response = self.client.get(reverse('class_ops:admin_thong_tin_he_thong'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Thông tin hệ thống')
+        self.assertContains(response, 'EDUGroup')
+        self.assertContains(response, 'Cấu hình bảo mật')
+        self.assertContains(response, 'Django')
+        self.assertContains(response, 'Chưa khai báo')
+
+    def test_non_admin_cannot_view_system_information_page(self):
+        self.login_as(self.student)
+
+        response = self.client.get(reverse('class_ops:admin_thong_tin_he_thong'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], '/accounts/login/')
+
     def test_notice_landing_requires_selecting_an_owned_course_first(self):
         self.login_as(self.teacher)
 
