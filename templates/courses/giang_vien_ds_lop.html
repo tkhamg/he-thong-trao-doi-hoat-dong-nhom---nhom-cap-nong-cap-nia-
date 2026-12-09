@@ -48,16 +48,27 @@
                 <h2 class="h5 fw-bold mb-1">{{ lop.tenLopHocPhan }}</h2>
                 <div class="text-muted small">{{ lop.maHocKy.tenHocKy }}</div>
               </div>
-              {% if lop.dongLop %}
-                <span class="badge text-bg-secondary">Đã đóng</span>
-              {% else %}
-                <span class="badge text-bg-success">Đang mở</span>
-              {% endif %}
+              <div class="d-flex flex-column align-items-end gap-2">
+                {% if lop.dongLop %}
+                  <span class="badge text-bg-secondary">Đã đóng</span>
+                {% else %}
+                  <span class="badge text-bg-success">Đang mở</span>
+                {% endif %}
+                {% if lop.so_yeu_cau_cho_duyet %}
+                  <span class="badge text-bg-warning">
+                    <i class="bi bi-bell-fill me-1" aria-hidden="true"></i>
+                    {{ lop.so_yeu_cau_cho_duyet }} chờ duyệt
+                  </span>
+                {% endif %}
+              </div>
             </div>
             <hr>
             <div class="d-flex flex-wrap gap-2">
               <a href="{% url 'courses:duyet_yeu_cau' lop.maLopHocPhan %}" class="btn btn-primary btn-sm">
-                <i class="bi bi-person-check me-1"></i> Mở lớp và yêu cầu
+                <i class="bi bi-person-check me-1"></i> Xem yêu cầu
+                {% if lop.so_yeu_cau_cho_duyet %}
+                  <span class="badge text-bg-light text-primary ms-1">{{ lop.so_yeu_cau_cho_duyet }}</span>
+                {% endif %}
               </a>
               <a href="{% url 'courses:sua_lop' lop.maLopHocPhan %}" class="btn btn-outline-primary btn-sm">
                 <i class="bi bi-pencil-square me-1"></i> Chỉnh sửa
