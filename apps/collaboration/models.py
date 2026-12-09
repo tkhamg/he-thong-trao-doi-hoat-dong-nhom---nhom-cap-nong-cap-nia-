@@ -1,12 +1,6 @@
-import os
-import uuid
-
-from django.conf import settings
+﻿from django.conf import settings
 from django.db import models
-
-from .validators import validate_file_extension, validate_file_size
-
-STUDY_GROUP_MODEL = getattr(settings, "COLLAB_STUDY_GROUP_MODEL", "core.NhomHocTap")
+from django.db.models import Q
 
 
 class ThaoLuan(models.Model):
@@ -84,39 +78,30 @@ class TaiLieu(models.Model):
         return f"[Nhóm #{self.ma_nhom}] {self.tieu_de}"
 
 
-class GroupMessage(models.Model):
-    """MOD-05-01 / MOD-05-02: tin nhắn trong nhóm chat của nhóm học tập."""
+class RoomReadState(models.Model):
+    ROOM_TYPES = (
+        ("NHOM_HOC_TAP", "Nhóm học tập"),
+        ("LOP_HOC_PHAN", "Lớp học phần"),
+    )
 
-    group = models.ForeignKey(STUDY_GROUP_MODEL, on_delete=models.CASCADE, related_name="messages")
-    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="group_messages")
-    content = models.TextField(max_length=5000)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["id"]
-        indexes = [models.Index(fields=["group", "id"])]
-
-    def __str__(self):
-        return f"#{self.pk} {self.sender_id}: {self.content[:30]}"
-
-
-def _upload_path(instance, filename):
-    ext = os.path.splitext(filename)[1].lower()
-    return f"group_docs/{instance.group_id}/{uuid.uuid4().hex}{ext}"
-
-
-class GroupDocument(models.Model):
-    """MOD-05-03: tài liệu tải lên nhóm."""
-
-    group = models.ForeignKey(STUDY_GROUP_MODEL, on_delete=models.CASCADE, related_name="documents")
-    uploader = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="group_documents")
-    file = models.FileField(upload_to=_upload_path, validators=[validate_file_size, validate_file_extension])
-    original_name = models.CharField(max_length=255)
-    size = models.PositiveBigIntegerField()
-    created_at = models.DateTimeField(auto_now_add=True)
+    maTaiKhoan = models.ForeignKey(
+        "core.TaiKhoan",
+        on_delete=models.CASCADE,
+        related_name="collaboration_room_read_states",
+    )
+    loai_phong = models.CharField(max_length=20, choices=ROOM_TYPES)
+    ma_doi_tuong = models.PositiveBigIntegerField()
+    thao_luan_da_xem_luc = models.DateTimeField(null=True, blank=True)
+    tai_lieu_da_xem_luc = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return self.original_name
+        constraints = [
+            models.UniqueConstraint(
+                fields=("maTaiKhoan", "loai_phong", "ma_doi_tuong"),
+                name="uq_collab_readstate_user_room",
+            ),
+            models.CheckConstraint(
+                condition=Q(loai_phong__in=("NHOM_HOC_TAP", "LOP_HOC_PHAN")),
+                name="chk_collab_readstate_room_type",
+            ),
+        ]

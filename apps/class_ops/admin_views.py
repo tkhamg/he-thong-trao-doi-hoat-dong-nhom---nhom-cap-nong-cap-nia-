@@ -1,5 +1,10 @@
 from functools import wraps
+import platform
+
+import django
 from django.contrib import messages
+from django.conf import settings
+from django.db import connection
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -114,6 +119,41 @@ def thong_ke_tong_quan(request):
         'tong_danh_gia': tong_danh_gia,
         'nhat_ky_gan_day': nhat_ky_gan_day,
         'top_lop': top_lop,
+    })
+
+
+@admin_required
+def thong_tin_he_thong(request):
+    database_engine = {
+        'postgresql': 'PostgreSQL',
+        'sqlite': 'SQLite',
+        'mysql': 'MySQL',
+        'oracle': 'Oracle',
+    }.get(connection.vendor, connection.vendor)
+
+    return render(request, 'class_ops/admin_thong_tin_he_thong.html', {
+        'current_user': request.current_user,
+        'app_version': settings.APP_VERSION,
+        'app_environment': settings.APP_ENVIRONMENT,
+        'django_version': django.get_version(),
+        'python_version': platform.python_version(),
+        'database_engine': database_engine,
+        'timezone': settings.TIME_ZONE,
+        'debug_enabled': settings.DEBUG,
+        'security_settings': [
+            ('Chuyển hướng HTTPS', settings.SECURE_SSL_REDIRECT),
+            ('Cookie phiên chỉ gửi qua HTTPS', settings.SESSION_COOKIE_SECURE),
+            ('Cookie CSRF chỉ gửi qua HTTPS', settings.CSRF_COOKIE_SECURE),
+            ('Cookie phiên HttpOnly', settings.SESSION_COOKIE_HTTPONLY),
+            ('HSTS', settings.SECURE_HSTS_SECONDS > 0),
+        ],
+        'system_stats': {
+            'accounts': TaiKhoan.objects.count(),
+            'courses': LopHocPhan.objects.count(),
+            'groups': NhomHocTap.objects.count(),
+            'open_courses': LopHocPhan.objects.filter(dongLop=False).count(),
+        },
+        'checked_at': timezone.localtime(),
     })
 
 

@@ -272,10 +272,11 @@
                     <span>Nhật ký hoạt động</span>
                 </a>
 
-                <div class="menu-section-title">Cá nhân</div>
-                <a href="#" class="nav-item-custom {% if '/accounts/' in request.path %}active{% endif %}">
-                    <span class="icon-box icon-slate"><i class="bi bi-person-vcard-fill"></i></span>
-                    <span>Hồ sơ cá nhân</span>
+                <div class="menu-section-title">Hệ thống</div>
+                <a href="{% url 'class_ops:admin_thong_tin_he_thong' %}"
+                   class="nav-item-custom {% if '/quan-tri/he-thong/' in request.path %}active{% endif %}">
+                    <span class="icon-box icon-slate"><i class="bi bi-cpu-fill"></i></span>
+                    <span>Thông tin hệ thống</span>
                 </a>
 
             {% else %}
@@ -299,6 +300,13 @@
                 <a href="{% url 'collaboration:danh_sach' %}" class="nav-item-custom {% if '/collaboration/' in request.path %}active{% endif %}">
                     <span class="icon-box icon-purple"><i class="bi bi-chat-square-text-fill"></i></span>
                     <span>Thảo luận & Tài liệu</span>
+                    <span id="collaboration-unread-badge"
+                          class="badge rounded-pill bg-danger ms-auto{% if not collaboration_unread_total %} d-none{% endif %}"
+                          data-summary-url="{% url 'collaboration:unread_summary' %}"
+                          title="{{ collaboration_unread_messages }} tin nhắn mới · {{ collaboration_unread_documents }} tài liệu mới"
+                          aria-label="{{ collaboration_unread_total }} nội dung mới">
+                        {{ collaboration_unread_total }}
+                    </span>
                 </a>
 
                 <div class="menu-section-title">Lớp học & Kết quả</div>
@@ -406,6 +414,66 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    (function () {
+        const badge = document.getElementById('collaboration-unread-badge');
+        if (!badge) return;
+
+        async function refreshCollaborationBadge() {
+            try {
+                const response = await fetch(badge.dataset.summaryUrl, {
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!response.ok) return;
+                const summary = await response.json();
+                badge.textContent = summary.tong_noi_dung_moi;
+                badge.title = summary.tin_nhan_moi + ' tin nhắn mới · ' +
+                    summary.tai_lieu_moi + ' tài liệu mới';
+                badge.setAttribute('aria-label', summary.tong_noi_dung_moi + ' nội dung mới');
+                badge.classList.toggle('d-none', summary.tong_noi_dung_moi === 0);
+                document.querySelectorAll('[data-collaboration-room]').forEach(function (card) {
+                    const room = summary.rooms.find(function (item) {
+                        return item.loai_phong === card.dataset.roomType &&
+                            String(item.ma_doi_tuong) === card.dataset.roomId;
+                    });
+                    if (!room) return;
+                    const summaryBox = card.querySelector('.teams-unread-summary');
+                    if (!summaryBox) return;
+                    const messages = summaryBox.querySelector('[data-room-messages]');
+                    const documents = summaryBox.querySelector('[data-room-documents]');
+                    messages.textContent = room.tin_nhan + ' tin nhắn mới';
+                    messages.classList.toggle('d-none', room.tin_nhan === 0);
+                    documents.textContent = room.tai_lieu + ' tài liệu mới';
+                    documents.classList.toggle('d-none', room.tai_lieu === 0);
+                    summaryBox.classList.toggle(
+                        'd-none',
+                        room.tin_nhan === 0 && room.tai_lieu === 0
+                    );
+                });
+                const currentRoomTabs = document.getElementById('teamsChannelTabs');
+                if (currentRoomTabs) {
+                    const currentRoom = summary.rooms.find(function (item) {
+                        return item.loai_phong === currentRoomTabs.dataset.roomType &&
+                            String(item.ma_doi_tuong) === currentRoomTabs.dataset.roomId;
+                    });
+                    if (currentRoom) {
+                        const messageBadge = currentRoomTabs.querySelector('[data-room-unread="posts"]');
+                        const documentBadge = currentRoomTabs.querySelector('[data-room-unread="files"]');
+                        messageBadge.textContent = currentRoom.tin_nhan + ' mới';
+                        messageBadge.classList.toggle('d-none', currentRoom.tin_nhan === 0);
+                        documentBadge.textContent = currentRoom.tai_lieu + ' mới';
+                        documentBadge.classList.toggle('d-none', currentRoom.tai_lieu === 0);
+                    }
+                }
+            } catch (error) {
+                // Leave the last known count visible when the network is unavailable.
+            }
+        }
+
+        window.setInterval(refreshCollaborationBadge, 15000);
+    })();
+</script>
 <script>
     function toggleSidebar() {
         document.getElementById('appSidebar').classList.toggle('show');
