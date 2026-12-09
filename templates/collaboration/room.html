@@ -790,14 +790,123 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    /* ---------- Tự cập nhật tin nhắn mới mỗi 6 giây ---------- */
-    setInterval(async function () {
-        if (document.hidden || sending) return;
+    /* ---------- Đồng bộ tin nhắn mới tức thì (1.5s + khi chuyển tab) ---------- */
+    const csrfVal = (form.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '';
+    let polling = false;
+
+    function escHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatBubbleText(str) {
+        return escHtml(str).replace(/(https?:\/\/[^\s<]+)/g, function (u) {
+            const label = u.length > 40 ? u.slice(0, 37) + '...' : u;
+            return '<a href="' + u + '" target="_blank" rel="noopener">' + label + '</a>';
+        });
+    }
+
+    function appendJsonMessages(data) {
+        const currentRows = Array.from(box.querySelectorAll('.msg-row'));
+        const currentIds = currentRows.map(function (r) { return Number(r.dataset.id); });
+        const serverIds = data.ids || [];
+
+        // Neu co tin nhan bi thu hoi, tai lai HTML de xoa khoi khung chat
+        const hasDeleted = currentIds.some(function (id) { return serverIds.indexOf(id) === -1; });
+        if (hasDeleted) {
+            fetch(roomUrl, { credentials: 'same-origin', cache: 'no-store' })
+                .then(function (r) { return r.ok ? r.text() : null; })
+                .then(function (html) { if (html) applyHtml(html, false); });
+            return;
+        }
+
+        if (!data.messages || !data.messages.length) return;
+
+        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+        const emptyEl = box.querySelector('.msg-empty');
+        if (emptyEl) emptyEl.remove();
+
+        data.messages.forEach(function (m) {
+            if (box.querySelector('.msg-row[data-id="' + m.id + '"]')) return;
+
+            const seps = box.querySelectorAll('.msg-date-sep');
+            const lastSep = seps[seps.length - 1];
+            if (!lastSep || lastSep.dataset.date !== m.date_iso) {
+                const sep = document.createElement('div');
+                sep.className = 'msg-date-sep';
+                sep.dataset.date = m.date_iso;
+                sep.textContent = m.date_label;
+                box.appendChild(sep);
+            }
+
+            const row = document.createElement('div');
+            row.className = 'msg-row ' + (m.is_mine ? 'mine' : 'other');
+            row.dataset.id = m.id;
+            row.dataset.sender = m.sender_id;
+            row.dataset.ts = m.ts;
+
+            const delHtml = m.can_delete
+                ? '<div class="msg-actions"><form method="post" action="' + escHtml(m.delete_url) + '" onsubmit="return confirm(\'Thu h\u1ed3i tin nh\u1eafn n\u00e0y?\');">' +
+                  '<input type="hidden" name="csrfmiddlewaretoken" value="' + escHtml(csrfVal) + '">' +
+                  '<button type="submit" class="msg-delete-btn" title="Thu h\u1ed3i tin nh\u1eafn"><i class="bi bi-trash"></i></button>' +
+                  '</form></div>'
+                : '';
+
+            if (m.is_mine) {
+                row.innerHTML =
+                    '<div class="msg-body">' +
+                        '<div class="msg-bubble" title="' + escHtml(m.full_time) + '">' + formatBubbleText(m.content) + '</div>' +
+                        '<div class="msg-time">' + escHtml(m.time) + '</div>' +
+                    '</div>' + delHtml;
+            } else {
+                const badge = m.is_lecturer
+                    ? ' <span class="badge bg-warning-subtle text-warning-emphasis ms-1" style="font-size: 0.65rem;">Gi\u1ea3ng vi\u00ean</span>'
+                    : '';
+                row.innerHTML =
+                    '<div class="msg-avatar" title="' + escHtml(m.sender_name) + '">' + escHtml(m.avatar_text) + '</div>' +
+                    '<div class="msg-body">' +
+                        '<div class="msg-sender-name">' + escHtml(m.sender_name) + badge + '</div>' +
+                        '<div class="msg-bubble" title="' + escHtml(m.full_time) + '">' + formatBubbleText(m.content) + '</div>' +
+                        '<div class="msg-time">' + escHtml(m.time) + '</div>' +
+                    '</div>' + delHtml;
+            }
+            box.appendChild(row);
+        });
+
+        if (typeof data.count === 'number') countEl.textContent = data.count;
+        decorate();
+        if (nearBottom) scrollBottom();
+    }
+
+    async function syncMessagesNow() {
+        if (document.hidden || sending || polling) return;
+        polling = true;
         try {
-            const res = await fetch(roomUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-            if (res.ok) applyHtml(await res.text(), false);
-        } catch (err) { /* mất mạng tạm thời: bỏ qua, lần sau thử lại */ }
-    }, 6000);
+            const rows = box.querySelectorAll('.msg-row');
+            const lastId = rows.length ? rows[rows.length - 1].dataset.id : '0';
+            const apiUrl = new URL(location.pathname, location.origin);
+            apiUrl.searchParams.set('ajax', 'messages');
+            apiUrl.searchParams.set('after', lastId);
+
+            const res = await fetch(apiUrl.toString(), {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (res.ok) appendJsonMessages(await res.json());
+        } catch (err) { /* bo qua loi mang tam thoi */ }
+        finally { polling = false; }
+    }
+
+    setInterval(syncMessagesNow, 1500);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) syncMessagesNow();
+    });
+    window.addEventListener('focus', syncMessagesNow);
 
     /* ---------- Quay lại đúng tab "Đã chia sẻ" sau khi tải lên / xóa tài liệu ---------- */
     document.addEventListener('submit', function (e) {

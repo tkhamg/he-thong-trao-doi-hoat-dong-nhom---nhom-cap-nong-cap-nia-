@@ -4,6 +4,7 @@ from django.core.files.storage import FileSystemStorage
 from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.clickjacking import xframe_options_sameorigin
@@ -106,6 +107,33 @@ class CollaborationRoomView(ActiveSessionMixin, View):
                 .select_related("nguoiTaiLen")
                 .order_by("-ngayTaiLen")
             )
+
+        if request.GET.get("ajax") == "messages":
+            ids = list(tin_nhan_list.values_list("maTinNhan", flat=True))
+            after_raw = request.GET.get("after", "").strip()
+            qs = tin_nhan_list.filter(maTinNhan__gt=int(after_raw)) if after_raw.isdigit() else tin_nhan_list
+            messages_data = []
+            for m in qs:
+                dt = timezone.localtime(m.ngayGui) if timezone.is_aware(m.ngayGui) else m.ngayGui
+                ho_ten = m.nguoiGui.hoTen or "Th\u00e0nh vi\u00ean"
+                is_mine = m.nguoiGui_id == request.current_user.maTaiKhoan
+                messages_data.append({
+                    "id": m.maTinNhan,
+                    "sender_id": m.nguoiGui_id,
+                    "sender_name": ho_ten,
+                    "avatar_text": ho_ten[:2].upper(),
+                    "is_lecturer": m.nguoiGui.vaiTro == "giang_vien",
+                    "is_mine": is_mine,
+                    "can_delete": is_mine or request.current_user.vaiTro == "giang_vien",
+                    "delete_url": reverse("collaboration:xoa_thao_luan", args=[m.maTinNhan]),
+                    "content": m.noiDung,
+                    "time": dt.strftime("%H:%M"),
+                    "full_time": dt.strftime("%H:%M %d/%m/%Y"),
+                    "date_iso": dt.strftime("%Y-%m-%d"),
+                    "date_label": dt.strftime("%d/%m/%Y"),
+                    "ts": int(dt.timestamp()),
+                })
+            return JsonResponse({"count": len(ids), "ids": ids, "messages": messages_data})
 
         tab = request.GET.get("tab", "").strip().lower()
         active_tab = "files" if tab in ("files", "tai-lieu", "tai_lieu", "da-chia-se") else "posts"
