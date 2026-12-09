@@ -131,6 +131,18 @@ class CourseModuleTests(TestCase):
         self.assertContains(repeated, 'đang chờ')
         self.assertEqual(ThamGiaLop.objects.filter(maSinhVien=student_profile).count(), 1)
 
+    def test_invalid_join_code_error_does_not_shift_check_button(self):
+        self.login_as(self.student)
+        response = self.client.post(reverse('courses:sinh_vien_tham_gia'), {
+            'action': 'preview',
+            'ma_tham_gia': 'ABC',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '6 ký tự')
+        self.assertContains(response, 'order-2 order-md-3')
+        self.assertContains(response, 'order-3 order-md-2')
+
     def test_student_only_sees_pending_or_approved_requests(self):
         pending_course = self.create_course('EDU-PENDING')
         approved_course = self.create_course('EDU-APPROVED')
