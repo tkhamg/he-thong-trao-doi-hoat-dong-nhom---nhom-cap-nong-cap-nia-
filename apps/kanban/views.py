@@ -8,6 +8,7 @@ from django.db import transaction, IntegrityError
 from django.db.models import Avg, Max, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.text import slugify
 from django.contrib import messages
 from core.models import (
     LopHocPhan, NhomHocTap, ThanhVienNhom, BangCongViec, CotCongViec,
@@ -714,7 +715,9 @@ def cap_nhat_nhiem_vu(request, ma_nhom, ma_nv):
             thu_muc_luu = os.path.join(settings.MEDIA_ROOT, 'kanban_minh_chung', f'nhom_{nhom.maNhom}', f'nv_{nv.maNhiemVu}')
             os.makedirs(thu_muc_luu, exist_ok=True)
             fs = FileSystemStorage(location=thu_muc_luu)
-            ten_tep_da_luu = fs.save(tep_minh_chung.name, tep_minh_chung)
+            goc, duoi = os.path.splitext(tep_minh_chung.name)
+            ten_an_toan = f"{slugify(goc) or 'minh_chung'}{duoi.lower()}"
+            ten_tep_da_luu = fs.save(ten_an_toan, tep_minh_chung)
             media_prefix = settings.MEDIA_URL if settings.MEDIA_URL.startswith('/') else f'/{settings.MEDIA_URL}'
             thay_doi['fileName'] = tep_minh_chung.name
             thay_doi['fileUrl'] = f"{media_prefix.rstrip('/')}/kanban_minh_chung/nhom_{nhom.maNhom}/nv_{nv.maNhiemVu}/{ten_tep_da_luu}"
