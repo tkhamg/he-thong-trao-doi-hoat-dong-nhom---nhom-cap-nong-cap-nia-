@@ -1,5 +1,6 @@
 ﻿from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 
 class ThaoLuan(models.Model):
@@ -75,3 +76,32 @@ class TaiLieu(models.Model):
 
     def __str__(self):
         return f"[Nhóm #{self.ma_nhom}] {self.tieu_de}"
+
+
+class RoomReadState(models.Model):
+    ROOM_TYPES = (
+        ("NHOM_HOC_TAP", "Nhóm học tập"),
+        ("LOP_HOC_PHAN", "Lớp học phần"),
+    )
+
+    maTaiKhoan = models.ForeignKey(
+        "core.TaiKhoan",
+        on_delete=models.CASCADE,
+        related_name="collaboration_room_read_states",
+    )
+    loai_phong = models.CharField(max_length=20, choices=ROOM_TYPES)
+    ma_doi_tuong = models.PositiveBigIntegerField()
+    thao_luan_da_xem_luc = models.DateTimeField(null=True, blank=True)
+    tai_lieu_da_xem_luc = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("maTaiKhoan", "loai_phong", "ma_doi_tuong"),
+                name="uq_collab_readstate_user_room",
+            ),
+            models.CheckConstraint(
+                condition=Q(loai_phong__in=("NHOM_HOC_TAP", "LOP_HOC_PHAN")),
+                name="chk_collab_readstate_room_type",
+            ),
+        ]

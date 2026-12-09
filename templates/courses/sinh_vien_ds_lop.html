@@ -16,12 +16,16 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="preview">
         <div class="row g-3 align-items-end">
-          <div class="col-md-9">
+          <div class="col-md-9 order-1">
             <label for="{{ form.ma_tham_gia.id_for_label }}" class="form-label fw-semibold">{{ form.ma_tham_gia.label }}</label>
             {{ form.ma_tham_gia }}
-            {% for error in form.ma_tham_gia.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
           </div>
-          <div class="col-md-3 d-grid">
+          {% if form.ma_tham_gia.errors %}
+            <div class="col-md-9 order-2 order-md-3" aria-live="polite">
+              {% for error in form.ma_tham_gia.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          {% endif %}
+          <div class="col-md-3 d-grid order-3 order-md-2">
             <button type="submit" class="btn btn-primary">Kiểm tra mã</button>
           </div>
         </div>
@@ -37,8 +41,20 @@
             </div>
             {% if preview_lop.dongLop %}
               <span class="badge text-bg-secondary align-self-start">Đã đóng nhận yêu cầu</span>
+            {% elif existing_request.trangThai == 'tu_choi' %}
+              <div class="d-flex flex-column align-items-start gap-2">
+                <span class="badge text-bg-danger align-self-start">Yêu cầu trước đã bị từ chối</span>
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="submit">
+                  <input type="hidden" name="ma_tham_gia" value="{{ preview_lop.maThamGiaBam }}">
+                  <button type="submit" class="btn btn-outline-primary btn-sm">Gửi yêu cầu lại</button>
+                </form>
+              </div>
             {% elif existing_request %}
-              <span class="badge text-bg-warning align-self-start">{{ existing_request.get_trangThai_display }}</span>
+              <span class="badge {% if existing_request.trangThai == 'cho_duyet' %}text-bg-warning{% else %}text-bg-success{% endif %} align-self-start">
+                {{ existing_request.get_trangThai_display }}
+              </span>
             {% else %}
               <form method="post">
                 {% csrf_token %}
@@ -53,7 +69,7 @@
     </div>
   </div>
 
-  <h2 class="h5 fw-bold mb-3">Lớp đang chờ duyệt hoặc đã tham gia</h2>
+  <h2 class="h5 fw-bold mb-3">Yêu cầu tham gia của tôi</h2>
 
   <div class="row g-3">
     {% for yeu_cau in ds_yeu_cau %}
@@ -70,6 +86,20 @@
               </div>
               {% if yeu_cau.trangThai == 'cho_duyet' %}
                 <span class="badge text-bg-warning">Chờ duyệt</span>
+              {% elif yeu_cau.trangThai == 'tu_choi' %}
+                <div class="d-flex flex-column align-items-end gap-2">
+                  <span class="badge text-bg-danger">Từ chối</span>
+                  {% if not lop.dongLop %}
+                    <form method="post">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="submit">
+                      <input type="hidden" name="ma_tham_gia" value="{{ lop.maThamGiaBam }}">
+                      <button type="submit" class="btn btn-outline-primary btn-sm">Gửi yêu cầu lại</button>
+                    </form>
+                  {% else %}
+                    <span class="text-muted small">Lớp đã đóng nhận yêu cầu</span>
+                  {% endif %}
+                </div>
               {% else %}
                 <span class="badge text-bg-success">Đã tham gia</span>
               {% endif %}

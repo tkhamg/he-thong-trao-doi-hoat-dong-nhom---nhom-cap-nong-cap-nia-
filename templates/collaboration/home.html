@@ -65,6 +65,12 @@
     .teams-quick-actions span:hover {
         color: #4f46e5;
     }
+    .teams-unread-summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+    }
 </style>
 {% endblock %}
 
@@ -106,7 +112,9 @@
                 <div class="row g-3">
                     {% for lop in ds_lop %}
                     <div class="col-md-6 col-lg-4">
-                        <a href="{% url 'collaboration:room' 'LOP_HOC_PHAN' lop.maLopHocPhan %}" class="teams-card">
+                        <a href="{% url 'collaboration:room' 'LOP_HOC_PHAN' lop.maLopHocPhan %}"
+                           class="teams-card" data-collaboration-room data-room-type="LOP_HOC_PHAN"
+                           data-room-id="{{ lop.maLopHocPhan }}">
                             <div class="d-flex align-items-center justify-content-between gap-3">
                                 <div class="d-flex align-items-center gap-3 overflow-hidden">
                                     <div class="teams-avatar {% cycle 'avatar-pink' 'avatar-blue' 'avatar-teal' %}">
@@ -129,6 +137,14 @@
                                 <span title="Tài liệu lớp học"><i class="bi bi-folder2-open"></i></span>
                                 <span title="Bảng công việc"><i class="bi bi-kanban"></i></span>
                             </div>
+                            <div class="teams-unread-summary{% if not lop.tin_nhan_moi and not lop.tai_lieu_moi %} d-none{% endif %}">
+                                <span class="badge rounded-pill bg-danger{% if not lop.tin_nhan_moi %} d-none{% endif %}" data-room-messages>
+                                    <i class="bi bi-chat-dots-fill me-1"></i>{{ lop.tin_nhan_moi }} tin nhắn mới
+                                </span>
+                                <span class="badge rounded-pill bg-primary{% if not lop.tai_lieu_moi %} d-none{% endif %}" data-room-documents>
+                                    <i class="bi bi-file-earmark-plus me-1"></i>{{ lop.tai_lieu_moi }} tài liệu mới
+                                </span>
+                            </div>
                         </a>
                     </div>
                     {% endfor %}
@@ -149,7 +165,9 @@
                 <div class="row g-3">
                     {% for nhom in ds_nhom %}
                     <div class="col-md-6 col-lg-4">
-                        <a href="{% url 'collaboration:room' 'NHOM_HOC_TAP' nhom.maNhom %}" class="teams-card">
+                        <a href="{% url 'collaboration:room' 'NHOM_HOC_TAP' nhom.maNhom %}"
+                           class="teams-card" data-collaboration-room data-room-type="NHOM_HOC_TAP"
+                           data-room-id="{{ nhom.maNhom }}">
                             <div class="d-flex align-items-center justify-content-between gap-3">
                                 <div class="d-flex align-items-center gap-3 overflow-hidden">
                                     <div class="teams-avatar avatar-purple">
@@ -170,6 +188,14 @@
                             <div class="teams-quick-actions">
                                 <span title="Thảo luận nhóm"><i class="bi bi-chat-square-text"></i></span>
                                 <span title="Tài liệu nhóm"><i class="bi bi-folder2-open"></i></span>
+                            </div>
+                            <div class="teams-unread-summary{% if not nhom.tin_nhan_moi and not nhom.tai_lieu_moi %} d-none{% endif %}">
+                                <span class="badge rounded-pill bg-danger{% if not nhom.tin_nhan_moi %} d-none{% endif %}" data-room-messages>
+                                    <i class="bi bi-chat-dots-fill me-1"></i>{{ nhom.tin_nhan_moi }} tin nhắn mới
+                                </span>
+                                <span class="badge rounded-pill bg-primary{% if not nhom.tai_lieu_moi %} d-none{% endif %}" data-room-documents>
+                                    <i class="bi bi-file-earmark-plus me-1"></i>{{ nhom.tai_lieu_moi }} tài liệu mới
+                                </span>
                             </div>
                         </a>
                     </div>

@@ -101,6 +101,56 @@ class CourseModuleTests(TestCase):
         self.assertContains(response, own.kyHieuLop)
         self.assertNotContains(response, 'EDU-OTHER1')
 
+    def test_lecturer_course_list_shows_pending_request_count_per_course(self):
+        course_with_requests = self.create_course('EDU-REQ001')
+        course_without_requests = self.create_course('EDU-REQ002')
+        student_profile = HoSoSinhVien.objects.get(maTaiKhoan=self.student)
+        another_student = self.create_account(
+            'sinh_vien',
+            'sv2@example.edu',
+            'SV002',
+        )
+        another_student_profile = HoSoSinhVien.objects.get(
+            maTaiKhoan=another_student,
+        )
+        approved_student = self.create_account(
+            'sinh_vien',
+            'sv3@example.edu',
+            'SV003',
+        )
+        approved_student_profile = HoSoSinhVien.objects.get(
+            maTaiKhoan=approved_student,
+        )
+        for profile in (student_profile, another_student_profile):
+            ThamGiaLop.objects.create(
+                maLopHocPhan=course_with_requests,
+                maSinhVien=profile,
+                trangThai='cho_duyet',
+            )
+        ThamGiaLop.objects.create(
+            maLopHocPhan=course_with_requests,
+            maSinhVien=approved_student_profile,
+            trangThai='da_duyet',
+        )
+        self.login_as(self.lecturer)
+
+        response = self.client.get(reverse('courses:giang_vien_ds_lop'))
+
+        self.assertContains(response, '2 chờ duyệt')
+        self.assertContains(response, 'Xem yêu cầu')
+        courses_by_id = {
+            course.pk: course
+            for course in response.context['page_obj'].object_list
+        }
+        self.assertEqual(
+            courses_by_id[course_with_requests.pk].so_yeu_cau_cho_duyet,
+            2,
+        )
+        self.assertEqual(
+            courses_by_id[course_without_requests.pk].so_yeu_cau_cho_duyet,
+            0,
+        )
+
     def test_student_previews_and_submits_request_by_join_code(self):
         course = self.create_course()
         student_profile = HoSoSinhVien.objects.get(maTaiKhoan=self.student)
@@ -130,6 +180,85 @@ class CourseModuleTests(TestCase):
         })
         self.assertContains(repeated, 'đang chờ')
         self.assertEqual(ThamGiaLop.objects.filter(maSinhVien=student_profile).count(), 1)
+
+    def test_student_can_view_and_resubmit_rejected_request(self):
+        course = self.create_course()
+        student_profile = HoSoSinhVien.objects.get(maTaiKhoan=self.student)
+        rejected_request = ThamGiaLop.objects.create(
+            maLopHocPhan=course,
+            maSinhVien=student_profile,
+            trangThai='tu_choi',
+            nguoiDuyet=HoSoGiangVien.objects.get(maTaiKhoan=self.lecturer),
+            ngayDuyet=timezone.now(),
+        )
+        self.login_as(self.student)
+        url = reverse('courses:sinh_vien_tham_gia')
+
+        page = self.client.get(url)
+        self.assertContains(page, 'Từ chối')
+        self.assertContains(page, 'Gửi yêu cầu lại')
+
+        preview = self.client.post(url, {
+            'action': 'preview',
+            'ma_tham_gia': course.maThamGiaBam,
+        })
+        self.assertContains(preview, 'Yêu cầu trước đã bị từ chối')
+        self.assertContains(preview, 'Gửi yêu cầu lại')
+
+        response = self.client.post(url, {
+            'action': 'submit',
+            'ma_tham_gia': course.maThamGiaBam,
+        })
+
+        self.assertRedirects(response, url)
+        rejected_request.refresh_from_db()
+        self.assertEqual(rejected_request.trangThai, 'cho_duyet')
+        self.assertIsNone(rejected_request.nguoiDuyet_id)
+        self.assertIsNone(rejected_request.ngayDuyet)
+        self.assertEqual(
+            ThamGiaLop.objects.filter(
+                maLopHocPhan=course,
+                maSinhVien=student_profile,
+            ).count(),
+            1,
+        )
+
+    def test_rejected_request_cannot_be_resubmitted_after_course_closes(self):
+        course = self.create_course(closed=True)
+        student_profile = HoSoSinhVien.objects.get(maTaiKhoan=self.student)
+        rejected_request = ThamGiaLop.objects.create(
+            maLopHocPhan=course,
+            maSinhVien=student_profile,
+            trangThai='tu_choi',
+        )
+        self.login_as(self.student)
+        url = reverse('courses:sinh_vien_tham_gia')
+
+        page = self.client.get(url)
+        self.assertContains(page, 'Từ chối')
+        self.assertContains(page, 'Lớp đã đóng nhận yêu cầu')
+        self.assertNotContains(page, 'Gửi yêu cầu lại')
+
+        response = self.client.post(url, {
+            'action': 'submit',
+            'ma_tham_gia': course.maThamGiaBam,
+        })
+
+        self.assertContains(response, 'đóng nhận yêu cầu')
+        rejected_request.refresh_from_db()
+        self.assertEqual(rejected_request.trangThai, 'tu_choi')
+
+    def test_invalid_join_code_error_does_not_shift_check_button(self):
+        self.login_as(self.student)
+        response = self.client.post(reverse('courses:sinh_vien_tham_gia'), {
+            'action': 'preview',
+            'ma_tham_gia': 'ABC',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '6 ký tự')
+        self.assertContains(response, 'order-2 order-md-3')
+        self.assertContains(response, 'order-3 order-md-2')
 
     def test_student_only_sees_pending_or_approved_requests(self):
         pending_course = self.create_course('EDU-PENDING')
