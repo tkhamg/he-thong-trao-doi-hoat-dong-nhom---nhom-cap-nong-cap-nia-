@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views import View
@@ -77,6 +77,12 @@ class DanhSachLopGiangVienView(ActiveSessionMixin, View):
 
         lop = LopHocPhan.objects.select_related('maHocKy').filter(
             maGiangVien=giang_vien
+        ).annotate(
+            so_yeu_cau_cho_duyet=Count(
+                'thamgialop',
+                filter=Q(thamgialop__trangThai='cho_duyet'),
+                distinct=True,
+            ),
         )
         if tu_khoa:
             lop = lop.filter(
@@ -258,7 +264,7 @@ class DanhSachLopSinhVienView(ActiveSessionMixin, View):
             'maLopHocPhan__maGiangVien__maTaiKhoan',
         ).filter(
             maSinhVien=sinh_vien,
-            trangThai__in=('cho_duyet', 'da_duyet'),
+            trangThai__in=('cho_duyet', 'da_duyet', 'tu_choi'),
         ).order_by('trangThai', '-ngayYeuCau')
 
         return render(request, 'courses/sinh_vien_ds_lop.html', {
@@ -297,11 +303,39 @@ class DanhSachLopSinhVienView(ActiveSessionMixin, View):
             if lop.dongLop:
                 form.add_error('ma_tham_gia', 'Lớp học phần đã đóng nhận yêu cầu tham gia.')
                 return self._render(request, sinh_vien, form)
+            if existing and existing.trangThai == 'tu_choi':
+                try:
+                    with transaction.atomic():
+                        existing = ThamGiaLop.objects.select_for_update().get(pk=existing.pk)
+                        if existing.trangThai != 'tu_choi':
+                            form.add_error(
+                                'ma_tham_gia',
+                                'Yêu cầu đã được cập nhật. Vui lòng tải lại trang.',
+                            )
+                            return self._render(request, sinh_vien, form)
+                        existing.trangThai = 'cho_duyet'
+                        existing.ngayYeuCau = timezone.now()
+                        existing.nguoiDuyet = None
+                        existing.ngayDuyet = None
+                        existing.save(update_fields=[
+                            'trangThai',
+                            'ngayYeuCau',
+                            'nguoiDuyet',
+                            'ngayDuyet',
+                        ])
+                except IntegrityError:
+                    form.add_error(
+                        'ma_tham_gia',
+                        'Yêu cầu tham gia đang chờ xử lý.',
+                    )
+                    return self._render(request, sinh_vien, form)
+                messages.success(request, 'Đã gửi lại yêu cầu tham gia lớp.')
+                return redirect('courses:sinh_vien_tham_gia')
+
             if existing:
                 status_text = {
                     'cho_duyet': 'Yêu cầu của bạn đang chờ giảng viên duyệt.',
                     'da_duyet': 'Bạn đã được duyệt tham gia lớp này.',
-                    'tu_choi': 'Yêu cầu trước đó đã bị từ chối.',
                     'da_roi': 'Bạn đã rời lớp này.',
                 }
                 form.add_error(
@@ -330,7 +364,7 @@ class DanhSachLopSinhVienView(ActiveSessionMixin, View):
             'maLopHocPhan__maGiangVien__maTaiKhoan',
         ).filter(
             maSinhVien=sinh_vien,
-            trangThai__in=('cho_duyet', 'da_duyet'),
+            trangThai__in=('cho_duyet', 'da_duyet', 'tu_choi'),
         ).order_by('trangThai', '-ngayYeuCau')
         return render(request, 'courses/sinh_vien_ds_lop.html', {
             'current_user': request.current_user,
