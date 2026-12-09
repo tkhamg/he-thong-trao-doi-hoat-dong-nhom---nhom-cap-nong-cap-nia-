@@ -2,6 +2,7 @@
 {% block title %}Bảng Kanban - {{ nhom.tenNhom }}{% endblock %}
 
 {% block content %}
+<!-- Header thông tin nhóm, Tiến độ tổng & Thống kê % đóng góp thành viên -->
 <div class="card shadow-sm mb-3">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -109,9 +110,9 @@
 
     <div class="card-footer bg-white pb-0 border-top-0">
         <ul class="nav nav-tabs">
-            <li class="nav-item"><a class="nav-link active fw-semibold" href="#">Bảng Kanban</a></li>
-            <li class="nav-item"><a class="nav-link text-muted" href="#">Thảo luận nhóm</a></li>
-            <li class="nav-item"><a class="nav-link text-muted" href="#">Tài liệu</a></li>
+            <li class="nav-item"><a class="nav-link active fw-semibold" href="{% url 'kanban:board' nhom.maNhom %}">Bảng Kanban</a></li>
+            <li class="nav-item"><a class="nav-link text-muted" href="{% url 'collaboration:room' 'NHOM_HOC_TAP' nhom.maNhom %}?tab=posts">Thảo luận nhóm</a></li>
+            <li class="nav-item"><a class="nav-link text-muted" href="{% url 'collaboration:room' 'NHOM_HOC_TAP' nhom.maNhom %}?tab=files">Tài liệu</a></li>
         </ul>
     </div>
 </div>

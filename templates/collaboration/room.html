@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}
     {% if loai_phong == 'LOP_HOC_PHAN' %}{{ doi_tuong.tenLopHocPhan }}{% else %}{{ doi_tuong.tenNhom }}{% endif %} - EDUGroup
@@ -284,96 +284,78 @@
         font-weight: 500;
     }
 
-    /* ===== Phân loại tài liệu & xem trước ===== */
-    .chip-count {
-        display: inline-block;
-        min-width: 20px;
-        padding: 0 6px;
-        margin-left: 4px;
-        border-radius: 999px;
-        background: #f1f5f9;
-        color: #475569;
-        font-size: 0.74rem;
-        text-align: center;
-    }
-    .filter-chip.active .chip-count { background: #d6e9ff; color: #0066cc; }
-    .c-word { color: #2b579a; }
-    .c-ppt { color: #d24726; }
-    .c-excel { color: #217346; }
-    .c-link { color: #0f766e; }
-    .c-pdf { color: #dc2626; }
-    .doc-ico {
-        width: 38px;
-        height: 38px;
-        border-radius: 9px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.2rem;
-        flex-shrink: 0;
-    }
-    .ico-word { background: #e8effa; color: #2b579a; }
-    .ico-ppt { background: #fdeee9; color: #d24726; }
-    .ico-excel { background: #e6f4ec; color: #217346; }
-    .ico-link { background: #e0f7f5; color: #0f766e; }
-    .ico-pdf { background: #fdecec; color: #dc2626; }
-    .ico-other { background: #f1f5f9; color: #64748b; }
+    /* ===== Modal Xem trước tài liệu ===== */
     .doc-name-btn {
+        color: #1e293b;
+        font-weight: 600;
+        text-decoration: none;
+        padding: 0;
         border: none;
         background: none;
-        padding: 0;
         text-align: left;
-        font-weight: 600;
+    }
+    .doc-name-btn:hover {
+        color: #0d6efd;
+        text-decoration: underline;
+    }
+    .doc-preview-stage {
+        background: #f1f5f9;
+        min-height: 62vh;
+        padding: 20px;
+    }
+    .doc-preview-stage.flush {
+        padding: 0;
+        background: #0f172a;
+    }
+    .doc-preview-paper {
+        background: #ffffff;
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 28px 34px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+        color: #1e293b;
+        line-height: 1.65;
+        font-size: 0.95rem;
+        word-break: break-word;
+    }
+    .doc-preview-slides {
+        max-width: 860px;
+        margin: 0 auto;
+    }
+    .doc-preview-code {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 18px 20px;
+        font-family: Consolas, 'Courier New', monospace;
+        font-size: 0.86rem;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        word-break: break-word;
         color: #0f172a;
     }
-    .doc-name-btn:hover { color: #0084ff; text-decoration: underline; }
-
-    .pv-stage {
+    .doc-preview-frame {
+        width: 100%;
         height: 75vh;
-        overflow: auto;
-        background: #f1f5f9;
+        border: 0;
+        display: block;
+        background: #ffffff;
     }
-    .pv-stage iframe { width: 100%; height: 100%; border: 0; background: #ffffff; display: block; }
-    .pv-stage img { max-width: 100%; display: block; margin: 0 auto; }
-    .pv-center {
-        height: 100%;
+    .doc-preview-img-wrap {
         display: flex;
-        flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 10px;
-        padding: 24px;
-        text-align: center;
-        color: #64748b;
+        min-height: 62vh;
     }
-    .pv-img-wrap { padding: 16px; }
-    .pv-pptx { padding: 16px 0; }
-    .pv-docx .docx-wrapper { background: #e2e8f0; padding: 16px; }
-    .pv-sheet-tabs {
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        display: flex;
-        gap: 4px;
-        padding: 6px 10px;
+    .doc-preview-img {
+        max-width: 100%;
+        max-height: 72vh;
+        border-radius: 8px;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.14);
         background: #ffffff;
-        border-bottom: 1px solid #e2e8f0;
-        overflow-x: auto;
     }
-    .pv-sheet-tabs button {
-        border: none;
-        background: none;
-        padding: 4px 12px;
-        border-radius: 6px;
-        font-size: 0.82rem;
-        font-weight: 600;
-        color: #475569;
-        white-space: nowrap;
-    }
-    .pv-sheet-tabs button.active { background: #e6f4ec; color: #217346; }
-    .pv-sheet-table { background: #ffffff; margin: 0; font-size: 0.82rem; }
-    .pv-sheet-table th { background: #f8fafc; color: #94a3b8; font-weight: 500; text-align: center; }
-    .pv-sheet-table td { white-space: nowrap; }
 </style>
 {% endblock %}
 
@@ -399,19 +381,26 @@
                 </div>
             </div>
 
-            <a href="{% url 'collaboration:index' %}" class="btn btn-outline-secondary btn-sm rounded-3">
-                <i class="bi bi-arrow-left me-1"></i> Tất cả nhóm
-            </a>
+            <div class="d-flex align-items-center gap-2">
+                {% if loai_phong == 'NHOM_HOC_TAP' %}
+                <a href="{% url 'kanban:board' ma_doi_tuong %}" class="btn btn-outline-primary btn-sm rounded-3">
+                    <i class="bi bi-kanban me-1"></i> Bảng Kanban
+                </a>
+                {% endif %}
+                <a href="{% url 'collaboration:index' %}" class="btn btn-outline-secondary btn-sm rounded-3">
+                    <i class="bi bi-arrow-left me-1"></i> Tất cả nhóm
+                </a>
+            </div>
         </div>
 
         <ul class="nav teams-tabs" id="teamsChannelTabs" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link active" id="tab-posts-btn" data-bs-toggle="tab" data-bs-target="#tab-posts" type="button" role="tab">
+                <button class="nav-link{% if active_tab != 'files' %} active{% endif %}" id="tab-posts-btn" data-bs-toggle="tab" data-bs-target="#tab-posts" type="button" role="tab">
                     Thảo luận
                 </button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tab-files-btn" data-bs-toggle="tab" data-bs-target="#tab-files" type="button" role="tab">
+                <button class="nav-link{% if active_tab == 'files' %} active{% endif %}" id="tab-files-btn" data-bs-toggle="tab" data-bs-target="#tab-files" type="button" role="tab">
                     Đã chia sẻ <span class="badge bg-light text-secondary border ms-1">{{ tai_lieu_list|length }}</span>
                 </button>
             </li>
@@ -421,7 +410,7 @@
     <div class="tab-content" id="teamsChannelTabContent">
 
         <!-- ===================== TAB 1: THẢO LUẬN (MESSENGER) ===================== -->
-        <div class="tab-pane fade show active" id="tab-posts" role="tabpanel">
+        <div class="tab-pane fade{% if active_tab != 'files' %} show active{% endif %}" id="tab-posts" role="tabpanel">
             <div class="messenger-box">
                 <div class="messenger-header">
                     <div class="mh-avatar">
@@ -467,7 +456,7 @@
                                 <div class="msg-bubble" title="{{ msg.ngayGui|date:'H:i d/m/Y' }}">{{ msg.noiDung|urlizetrunc:40 }}</div>
                                 <div class="msg-time">{{ msg.ngayGui|date:"H:i" }}</div>
                             </div>
-                            {% if co_quyen_kiem_duyet %}
+                            {% if current_user.vaiTro == 'giang_vien' %}
                             <div class="msg-actions">
                                 <form method="post" action="{% url 'collaboration:xoa_thao_luan' msg.maTinNhan %}" onsubmit="return confirm('Thu hồi tin nhắn này?');">
                                     {% csrf_token %}
@@ -494,7 +483,7 @@
                             <i class="bi bi-paperclip"></i>
                         </button>
                         <div class="composer-field">
-                            <input type="text" name="noi_dung" id="chatInput" placeholder="Aa" autocomplete="off" autofocus>
+                            <input type="text" name="noi_dung" id="chatInput" placeholder="Aa" autocomplete="off"{% if active_tab != 'files' %} autofocus{% endif %}>
                         </div>
                         <button type="button" class="composer-icon" id="likeBtn" title="Gửi lượt thích">
                             <i class="bi bi-hand-thumbs-up-fill"></i>
@@ -509,7 +498,7 @@
         </div>
 
         <!-- ===================== TAB 2: ĐÃ CHIA SẺ ===================== -->
-        <div class="tab-pane fade" id="tab-files" role="tabpanel">
+        <div class="tab-pane fade{% if active_tab == 'files' %} show active{% endif %}" id="tab-files" role="tabpanel">
             <div class="files-toolbar">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <div class="d-flex align-items-center gap-2">
@@ -533,7 +522,7 @@
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label small fw-semibold mb-1">Chọn tệp từ máy</label>
-                                <input type="file" name="tep_tin" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.txt,.png,.jpg,.jpeg">
+                                <input type="file" name="tep_tin" class="form-control form-control-sm">
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label small fw-semibold mb-1">Hoặc dán liên kết</label>
@@ -546,33 +535,19 @@
                     </div>
                 </div>
 
-                <!-- Phân loại theo định dạng -->
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <button type="button" class="filter-chip active" onclick="filterDocs('all', this)">
-                        <i class="bi bi-files me-1"></i> Tất cả <span class="chip-count">{{ dem_loai.all }}</span>
+                        <i class="bi bi-files me-1"></i> Tất cả tài liệu
                     </button>
-                    <button type="button" class="filter-chip" onclick="filterDocs('word', this)">
-                        <i class="bi bi-file-earmark-word-fill c-word me-1"></i> Word <span class="chip-count">{{ dem_loai.word }}</span>
+                    <button type="button" class="filter-chip" onclick="filterDocs('doc', this)">
+                        <i class="bi bi-file-earmark-word text-primary me-1"></i> Word
                     </button>
-                    <button type="button" class="filter-chip" onclick="filterDocs('ppt', this)">
-                        <i class="bi bi-file-earmark-slides-fill c-ppt me-1"></i> PowerPoint <span class="chip-count">{{ dem_loai.ppt }}</span>
-                    </button>
-                    <button type="button" class="filter-chip" onclick="filterDocs('excel', this)">
-                        <i class="bi bi-file-earmark-excel-fill c-excel me-1"></i> Excel <span class="chip-count">{{ dem_loai.excel }}</span>
+                    <button type="button" class="filter-chip" onclick="filterDocs('pdf', this)">
+                        <i class="bi bi-file-earmark-pdf text-danger me-1"></i> PDF
                     </button>
                     <button type="button" class="filter-chip" onclick="filterDocs('link', this)">
-                        <i class="bi bi-link-45deg c-link me-1"></i> Liên kết <span class="chip-count">{{ dem_loai.link }}</span>
+                        <i class="bi bi-link-45deg text-success me-1"></i> Liên kết
                     </button>
-                    {% if dem_loai.pdf %}
-                    <button type="button" class="filter-chip" onclick="filterDocs('pdf', this)">
-                        <i class="bi bi-file-earmark-pdf-fill c-pdf me-1"></i> PDF <span class="chip-count">{{ dem_loai.pdf }}</span>
-                    </button>
-                    {% endif %}
-                    {% if dem_loai.other %}
-                    <button type="button" class="filter-chip" onclick="filterDocs('other', this)">
-                        <i class="bi bi-file-earmark me-1"></i> Khác <span class="chip-count">{{ dem_loai.other }}</span>
-                    </button>
-                    {% endif %}
                 </div>
             </div>
 
@@ -581,68 +556,60 @@
                     <table class="table files-table mb-0">
                         <thead>
                             <tr>
-                                <th style="width: 46%;">Tên</th>
-                                <th style="width: 20%;">Ngày đăng</th>
-                                <th style="width: 18%;">Người đăng</th>
+                                <th style="width: 44%;">Tên</th>
+                                <th style="width: 20%;">Đã sửa đổi</th>
+                                <th style="width: 20%;">Người sửa đổi</th>
                                 <th style="width: 16%;" class="text-end">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for doc in tai_lieu_list %}
-                            <tr class="doc-row"
-                                data-group="{{ doc.loai_nhom }}"
-                                data-kind="{{ doc.kieu_xem }}"
-                                data-url="{{ doc.url_xem }}"
-                                data-open="{{ doc.link_goc }}"
-                                data-download="{% if doc.loai_nhom != 'link' %}{% url 'collaboration:tai_xuong_tai_lieu' doc.maTaiLieu %}{% endif %}"
-                                data-title="{{ doc.tenTep }}">
+                            <tr class="doc-row" data-type="{{ doc.loaiTep }}">
                                 <td>
-                                    <div class="d-flex align-items-center gap-3">
-                                        <div class="doc-ico ico-{{ doc.loai_nhom }}">
-                                            {% if doc.loai_nhom == 'word' %}<i class="bi bi-file-earmark-word-fill"></i>
-                                            {% elif doc.loai_nhom == 'ppt' %}<i class="bi bi-file-earmark-slides-fill"></i>
-                                            {% elif doc.loai_nhom == 'excel' %}<i class="bi bi-file-earmark-excel-fill"></i>
-                                            {% elif doc.loai_nhom == 'pdf' %}<i class="bi bi-file-earmark-pdf-fill"></i>
-                                            {% elif doc.loai_nhom == 'link' %}<i class="bi bi-link-45deg"></i>
-                                            {% else %}<i class="bi bi-file-earmark-text-fill"></i>{% endif %}
-                                        </div>
-                                        <div style="min-width: 0;">
-                                            {% if doc.kieu_xem != 'none' %}
-                                                <button type="button" class="doc-name-btn" data-preview>{{ doc.tenTep }}</button>
-                                            {% else %}
-                                                <span class="fw-semibold text-dark">{{ doc.tenTep }}</span>
-                                            {% endif %}
-                                            <div class="text-muted small">{{ doc.phu_de }}</div>
-                                        </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        {% if doc.loaiTep == 'pdf' %}
+                                            <i class="bi bi-file-earmark-pdf-fill text-danger fs-5"></i>
+                                        {% elif 'doc' in doc.loaiTep %}
+                                            <i class="bi bi-file-earmark-word-fill text-primary fs-5"></i>
+                                        {% elif 'xls' in doc.loaiTep %}
+                                            <i class="bi bi-file-earmark-excel-fill text-success fs-5"></i>
+                                        {% elif 'ppt' in doc.loaiTep %}
+                                            <i class="bi bi-file-earmark-slides-fill text-warning fs-5"></i>
+                                        {% elif doc.loaiTep == 'png' or doc.loaiTep == 'jpg' or doc.loaiTep == 'jpeg' or doc.loaiTep == 'gif' or doc.loaiTep == 'webp' or doc.loaiTep == 'bmp' %}
+                                            <i class="bi bi-file-earmark-image-fill text-info fs-5"></i>
+                                        {% elif doc.loaiTep == 'link' %}
+                                            <i class="bi bi-link-45deg text-info fs-5"></i>
+                                        {% else %}
+                                            <i class="bi bi-file-earmark-text-fill text-secondary fs-5"></i>
+                                        {% endif %}
+                                        <button type="button"
+                                                class="doc-name-btn btn-preview-doc"
+                                                data-preview-url="{% url 'collaboration:xem_truoc_tai_lieu' doc.maTaiLieu %}"
+                                                title="Nhấn để xem trước tài liệu">
+                                            {{ doc.tenTep }}
+                                        </button>
                                     </div>
                                 </td>
                                 <td class="text-muted">{{ doc.ngayTaiLen|date:"d/m/Y, H:i" }}</td>
                                 <td><span class="author-pill">{{ doc.nguoiTaiLen.hoTen }}</span></td>
-                                <td class="text-end">
+                                <td class="text-end text-nowrap">
                                     <div class="d-inline-flex gap-1">
-                                        {% if doc.kieu_xem != 'none' %}
-                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-preview title="Xem trước">
-                                                <i class="bi bi-eye"></i>
-                                            </button>
-                                        {% else %}
-                                            <span title="{{ doc.ly_do }}">
-                                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-3" disabled>
-                                                    <i class="bi bi-eye-slash"></i>
-                                                </button>
-                                            </span>
-                                        {% endif %}
-                                        {% if doc.loai_nhom == 'link' %}
-                                            {% if doc.link_goc %}
-                                            <a href="{{ doc.link_goc }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-3" title="Mở liên kết ở tab mới">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary rounded-3 btn-preview-doc"
+                                                data-preview-url="{% url 'collaboration:xem_truoc_tai_lieu' doc.maTaiLieu %}"
+                                                title="Xem trước tài liệu">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                        {% if doc.loaiTep == 'link' %}
+                                            <a href="{{ doc.khoaLuuTru }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info rounded-3" title="Mở liên kết">
                                                 <i class="bi bi-box-arrow-up-right"></i>
                                             </a>
-                                            {% endif %}
                                         {% else %}
                                             <a href="{% url 'collaboration:tai_xuong_tai_lieu' doc.maTaiLieu %}" class="btn btn-sm btn-outline-success rounded-3" title="Tải tệp xuống">
                                                 <i class="bi bi-download"></i>
                                             </a>
                                         {% endif %}
-                                        {% if doc.nguoiTaiLen == current_user or co_quyen_kiem_duyet %}
+                                        {% if doc.nguoiTaiLen == current_user or current_user.vaiTro == 'giang_vien' %}
                                             <form method="post" action="{% url 'collaboration:xoa_tai_lieu' doc.maTaiLieu %}" data-return-tab="files" onsubmit="return confirm('Xóa tài liệu này?');">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-outline-danger rounded-3" title="Xóa">
@@ -661,9 +628,6 @@
                                 </td>
                             </tr>
                             {% endfor %}
-                            <tr id="docsEmptyFilter" hidden>
-                                <td colspan="4" class="text-center py-4 text-muted">Chưa có tài liệu nào thuộc loại này.</td>
-                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -672,23 +636,32 @@
     </div>
 </div>
 
-<!-- CỬA SỔ XEM TRƯỚC TÀI LIỆU -->
-<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="pvTitle" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered">
-        <div class="modal-content" style="border-radius: 14px; overflow: hidden;">
-            <div class="modal-header py-2 gap-2">
-                <div id="pvIcon" class="doc-ico"></div>
-                <div class="fw-bold text-truncate flex-grow-1" id="pvTitle"></div>
-                <a id="pvOpen" class="btn btn-sm btn-outline-secondary rounded-3" target="_blank" rel="noopener" hidden>
-                    <i class="bi bi-box-arrow-up-right me-1"></i> Mở tab mới
-                </a>
-                <a id="pvDownload" class="btn btn-sm btn-outline-success rounded-3" hidden>
-                    <i class="bi bi-download me-1"></i> Tải xuống
-                </a>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+<!-- Modal Xem trước tài liệu -->
+<div class="modal fade" id="docPreviewModal" tabindex="-1" aria-labelledby="docPreviewTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3 px-4">
+                <div class="overflow-hidden me-3">
+                    <h6 class="modal-title fw-bold text-dark text-truncate mb-0" id="docPreviewTitle">Xem trước tài liệu</h6>
+                    <div class="small text-muted mt-1" id="docPreviewMeta"></div>
+                </div>
+                <div class="d-flex align-items-center gap-2 ms-auto flex-shrink-0">
+                    <a href="#" id="docPreviewOpenNew" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-3 d-none">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Mở tab mới
+                    </a>
+                    <a href="#" id="docPreviewDownload" class="btn btn-sm btn-primary rounded-3 d-none">
+                        <i class="bi bi-download me-1"></i> Tải xuống
+                    </a>
+                    <button type="button" class="btn-close ms-1" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
             </div>
             <div class="modal-body p-0">
-                <div id="pvStage" class="pv-stage"></div>
+                <div id="docPreviewBody" class="doc-preview-stage">
+                    <div class="d-flex flex-column align-items-center justify-content-center py-5 text-muted">
+                        <div class="spinner-border text-primary mb-2" role="status"></div>
+                        <span class="small">Đang tải bản xem trước...</span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -830,231 +803,180 @@ document.addEventListener('DOMContentLoaded', function () {
         const btn = document.querySelector('[data-bs-target="' + wanted + '"]');
         if (btn) btn.click();
     }
-});
 
-function filterDocs(group, btn) {
-    document.querySelectorAll('.filter-chip').forEach(function (c) { c.classList.remove('active'); });
-    btn.classList.add('active');
-    let shown = 0;
-    document.querySelectorAll('.doc-row').forEach(function (row) {
-        const ok = group === 'all' || row.dataset.group === group;
-        row.style.display = ok ? '' : 'none';
-        if (ok) shown++;
-    });
-    const empty = document.getElementById('docsEmptyFilter');
-    if (empty) empty.hidden = shown !== 0 || !document.querySelector('.doc-row');
-}
-
-/* ===================== XEM TRƯỚC TÀI LIỆU ===================== */
-(function () {
-    const CDN = {
-        jszip: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
-        docx: 'https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js',
-        xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
-        pptx: 'https://cdn.jsdelivr.net/npm/pptx-preview@1.0.7/dist/pptx-preview.umd.js'
-    };
-    const MAX_ROWS = 1000;
-    const loaded = {};
-    let token = 0;
-
-    function $(id) { return document.getElementById(id); }
-
-    /* Chỉ tải thư viện khi cần xem loại tệp tương ứng */
-    function loadScript(src) {
-        if (!loaded[src]) {
-            loaded[src] = new Promise(function (resolve, reject) {
-                const s = document.createElement('script');
-                s.src = src;
-                s.onload = resolve;
-                s.onerror = function () {
-                    delete loaded[src];
-                    reject(new Error('không tải được thư viện xem trước, kiểm tra kết nối mạng'));
-                };
-                document.head.appendChild(s);
-            });
-        }
-        return loaded[src];
-    }
-
-    function stageMessage(iconClass, text, spinner) {
-        const box = document.createElement('div');
-        box.className = 'pv-center';
-        if (spinner) {
-            const sp = document.createElement('div');
-            sp.className = 'spinner-border text-primary';
-            box.appendChild(sp);
-        } else {
-            const i = document.createElement('i');
-            i.className = 'bi ' + iconClass + ' fs-1';
-            box.appendChild(i);
-        }
-        const p = document.createElement('div');
-        p.textContent = text;
-        box.appendChild(p);
-        $('pvStage').replaceChildren(box);
-    }
-
-    async function fetchBuffer(url) {
-        const res = await fetch(url, { credentials: 'same-origin' });
-        if (!res.ok) throw new Error('máy chủ trả về lỗi ' + res.status);
-        return res.arrayBuffer();
-    }
-
-    function renderFrame(url) {
-        const f = document.createElement('iframe');
-        f.src = url;
-        f.title = 'Xem trước tài liệu';
-        f.setAttribute('allow', 'fullscreen; autoplay');
-        $('pvStage').replaceChildren(f);
-    }
-
-    function renderImage(url) {
-        const wrap = document.createElement('div');
-        wrap.className = 'pv-img-wrap';
-        const img = document.createElement('img');
-        img.src = url;
-        img.alt = '';
-        wrap.appendChild(img);
-        $('pvStage').replaceChildren(wrap);
-    }
-
-    async function renderDocx(url, mine) {
-        await loadScript(CDN.jszip);
-        await loadScript(CDN.docx);
-        const buf = await fetchBuffer(url);
-        if (mine !== token) return;
-        const wrap = document.createElement('div');
-        wrap.className = 'pv-docx';
-        $('pvStage').replaceChildren(wrap);
-        await window.docx.renderAsync(buf, wrap, null, { inWrapper: true, ignoreHeight: true });
-    }
-
-    async function renderXlsx(url, mine) {
-        await loadScript(CDN.xlsx);
-        const buf = await fetchBuffer(url);
-        if (mine !== token) return;
-        const wb = window.XLSX.read(buf, { type: 'array' });
-
-        const root = document.createElement('div');
-        const tabs = document.createElement('div');
-        tabs.className = 'pv-sheet-tabs';
-        const body = document.createElement('div');
-        root.appendChild(tabs);
-        root.appendChild(body);
-
-        function show(name, btn) {
-            tabs.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); });
-            const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', raw: false });
-            body.replaceChildren();
-            if (!rows.length) {
-                const empty = document.createElement('div');
-                empty.className = 'p-4 text-muted';
-                empty.textContent = 'Trang tính này đang trống.';
-                body.appendChild(empty);
-                return;
-            }
-            const table = document.createElement('table');
-            table.className = 'table table-sm table-bordered pv-sheet-table';
-            const tbody = document.createElement('tbody');
-            rows.slice(0, MAX_ROWS).forEach(function (r, idx) {
-                const tr = document.createElement('tr');
-                const th = document.createElement('th');
-                th.textContent = idx + 1;
-                tr.appendChild(th);
-                r.forEach(function (cell) {
-                    const td = document.createElement('td');
-                    td.textContent = cell;
-                    tr.appendChild(td);
-                });
-                tbody.appendChild(tr);
-            });
-            table.appendChild(tbody);
-            body.appendChild(table);
-            if (rows.length > MAX_ROWS) {
-                const note = document.createElement('div');
-                note.className = 'p-3 small text-muted';
-                note.textContent = 'Chỉ hiển thị ' + MAX_ROWS + ' dòng đầu. Hãy tải tệp về để xem đầy đủ.';
-                body.appendChild(note);
-            }
-        }
-
-        let first = null;
-        wb.SheetNames.forEach(function (name) {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.textContent = name;
-            b.addEventListener('click', function () { show(name, b); });
-            tabs.appendChild(b);
-            if (!first) first = b;
+    /* ---------- Đồng bộ tham số ?tab= trên URL khi chuyển tab ---------- */
+    document.querySelectorAll('#teamsChannelTabs [data-bs-toggle="tab"]').forEach(function (btn) {
+        btn.addEventListener('shown.bs.tab', function (e) {
+            const target = e.target.getAttribute('data-bs-target');
+            const tabKey = target === '#tab-files' ? 'files' : 'posts';
+            const url = new URL(location.href);
+            url.searchParams.set('tab', tabKey);
+            history.replaceState(null, '', url.pathname + url.search);
+            if (target === '#tab-posts') scrollBottom();
         });
-        $('pvStage').replaceChildren(root);
-        if (first) show(wb.SheetNames[0], first);
+    });
+
+    /* ---------- Xem trước tài liệu trong Modal ---------- */
+    const previewModalEl = document.getElementById('docPreviewModal');
+    const previewTitleEl = document.getElementById('docPreviewTitle');
+    const previewMetaEl = document.getElementById('docPreviewMeta');
+    const previewBodyEl = document.getElementById('docPreviewBody');
+    const previewOpenNewEl = document.getElementById('docPreviewOpenNew');
+    const previewDownloadEl = document.getElementById('docPreviewDownload');
+    const previewModal = previewModalEl ? new bootstrap.Modal(previewModalEl) : null;
+
+    function renderPreviewLoading() {
+        previewBodyEl.className = 'doc-preview-stage';
+        previewBodyEl.innerHTML =
+            '<div class="d-flex flex-column align-items-center justify-content-center py-5 text-muted">' +
+            '<div class="spinner-border text-primary mb-2" role="status"></div>' +
+            '<span class="small">Đang tải bản xem trước...</span></div>';
     }
 
-    async function renderPptx(url, mine) {
-        await loadScript(CDN.pptx);
-        const buf = await fetchBuffer(url);
-        if (mine !== token) return;
-        const stage = $('pvStage');
+    function renderPreviewFallback(message, actionUrl, actionLabel, openInNewTab) {
+        previewBodyEl.className = 'doc-preview-stage';
         const wrap = document.createElement('div');
-        wrap.className = 'pv-pptx';
-        stage.replaceChildren(wrap);
-        const width = Math.max(320, Math.min(960, stage.clientWidth - 32));
-        const previewer = window.pptxPreview.init(wrap, { width: width, mode: 'list' });
-        await previewer.preview(buf);
+        wrap.className = 'doc-preview-paper text-center py-5';
+
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-file-earmark-text fs-1 text-secondary d-block mb-3';
+        wrap.appendChild(icon);
+
+        const p = document.createElement('p');
+        p.className = 'text-muted mb-3';
+        p.textContent = message;
+        wrap.appendChild(p);
+
+        if (actionUrl) {
+            const a = document.createElement('a');
+            a.href = actionUrl;
+            a.className = 'btn btn-primary btn-sm rounded-3 px-3';
+            if (openInNewTab) {
+                a.target = '_blank';
+                a.rel = 'noopener';
+            }
+            a.textContent = actionLabel;
+            wrap.appendChild(a);
+        }
+
+        previewBodyEl.innerHTML = '';
+        previewBodyEl.appendChild(wrap);
     }
 
-    async function openPreview(row) {
-        const kind = row.dataset.kind;
-        const url = row.dataset.url;
-        const mine = ++token;
-
-        $('pvTitle').textContent = row.dataset.title;
-        const icon = $('pvIcon');
-        icon.className = 'doc-ico ico-' + row.dataset.group;
-        icon.innerHTML = row.querySelector('.doc-ico').innerHTML;
-
-        const dl = $('pvDownload');
-        dl.hidden = !row.dataset.download;
-        dl.href = row.dataset.download || '#';
-        const op = $('pvOpen');
-        op.hidden = !row.dataset.open;
-        op.href = row.dataset.open || '#';
-
-        stageMessage('', 'Đang tải bản xem trước...', true);
-        bootstrap.Modal.getOrCreateInstance($('previewModal')).show();
+    async function openDocPreview(url) {
+        if (!previewModal) return;
+        previewTitleEl.textContent = 'Đang tải...';
+        previewMetaEl.textContent = '';
+        previewOpenNewEl.classList.add('d-none');
+        previewDownloadEl.classList.add('d-none');
+        renderPreviewLoading();
+        previewModal.show();
 
         try {
-            if (kind === 'frame' || kind === 'embed') renderFrame(url);
-            else if (kind === 'image') renderImage(url);
-            else if (kind === 'docx') await renderDocx(url, mine);
-            else if (kind === 'xlsx') await renderXlsx(url, mine);
-            else if (kind === 'pptx') await renderPptx(url, mine);
-            else stageMessage('bi-eye-slash', 'Không xem trước được tài liệu này.');
-        } catch (err) {
-            if (mine === token) {
-                stageMessage('bi-exclamation-triangle',
-                    'Không hiển thị được bản xem trước (' + err.message + '). Hãy tải tệp về để mở.');
+            const res = await fetch(url, {
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Không thể tải bản xem trước tài liệu.');
             }
+
+            previewTitleEl.textContent = data.title || 'Xem trước tài liệu';
+            const metaParts = [];
+            if (data.ext) metaParts.push(data.ext.toUpperCase());
+            if (data.size) metaParts.push(data.size);
+            if (data.uploader) metaParts.push('Tải lên bởi ' + data.uploader);
+            if (data.uploaded_at) metaParts.push(data.uploaded_at);
+            previewMetaEl.textContent = metaParts.join(' • ');
+
+            if (data.mode === 'link') {
+                previewOpenNewEl.href = data.link_url || data.download_url;
+                previewOpenNewEl.classList.remove('d-none');
+                if (data.embed_url) {
+                    previewBodyEl.className = 'doc-preview-stage flush';
+                    const iframe = document.createElement('iframe');
+                    iframe.className = 'doc-preview-frame';
+                    iframe.src = data.embed_url;
+                    iframe.allowFullscreen = true;
+                    previewBodyEl.innerHTML = '';
+                    previewBodyEl.appendChild(iframe);
+                } else {
+                    renderPreviewFallback(
+                        'Liên kết ngoài: ' + (data.link_url || ''),
+                        data.link_url,
+                        'Mở liên kết trong tab mới',
+                        true
+                    );
+                }
+                return;
+            }
+
+            if (data.download_url) {
+                previewDownloadEl.href = data.download_url;
+                previewDownloadEl.classList.remove('d-none');
+            }
+
+            if (data.mode === 'pdf') {
+                previewOpenNewEl.href = data.raw_url;
+                previewOpenNewEl.classList.remove('d-none');
+                previewBodyEl.className = 'doc-preview-stage flush';
+                const iframe = document.createElement('iframe');
+                iframe.className = 'doc-preview-frame';
+                iframe.src = data.raw_url;
+                previewBodyEl.innerHTML = '';
+                previewBodyEl.appendChild(iframe);
+            } else if (data.mode === 'image') {
+                previewOpenNewEl.href = data.raw_url;
+                previewOpenNewEl.classList.remove('d-none');
+                previewBodyEl.className = 'doc-preview-stage';
+                const wrap = document.createElement('div');
+                wrap.className = 'doc-preview-img-wrap';
+                const img = document.createElement('img');
+                img.className = 'doc-preview-img';
+                img.src = data.raw_url;
+                img.alt = data.title || 'Xem trước hình ảnh';
+                wrap.appendChild(img);
+                previewBodyEl.innerHTML = '';
+                previewBodyEl.appendChild(wrap);
+            } else if (data.mode === 'html') {
+                previewBodyEl.className = 'doc-preview-stage';
+                previewBodyEl.innerHTML = data.html || '';
+            } else {
+                renderPreviewFallback(
+                    data.message || 'Định dạng tệp này chưa hỗ trợ xem trực tiếp.',
+                    data.download_url,
+                    'Tải tệp xuống',
+                    false
+                );
+            }
+        } catch (err) {
+            previewTitleEl.textContent = 'Không thể xem trước';
+            renderPreviewFallback(err.message || 'Đã xảy ra lỗi khi tải bản xem trước.', null, '', false);
         }
     }
 
     document.addEventListener('click', function (e) {
-        const trigger = e.target.closest('[data-preview]');
+        const trigger = e.target.closest('.btn-preview-doc');
         if (!trigger) return;
-        const row = trigger.closest('.doc-row');
-        if (row) openPreview(row);
+        const url = trigger.getAttribute('data-preview-url');
+        if (url) openDocPreview(url);
     });
 
-    document.addEventListener('DOMContentLoaded', function () {
-        const modalEl = $('previewModal');
-        if (modalEl) {
-            modalEl.addEventListener('hidden.bs.modal', function () {
-                token++;
-                $('pvStage').replaceChildren();
-            });
-        }
+    if (previewModalEl) {
+        previewModalEl.addEventListener('hidden.bs.modal', function () {
+            previewBodyEl.innerHTML = '';
+        });
+    }
+});
+
+function filterDocs(type, btn) {
+    document.querySelectorAll('.filter-chip').forEach(function (c) { c.classList.remove('active'); });
+    btn.classList.add('active');
+    document.querySelectorAll('.doc-row').forEach(function (row) {
+        const rowType = row.getAttribute('data-type') || '';
+        row.style.display = (type === 'all' || rowType.includes(type)) ? '' : 'none';
     });
-})();
+}
 </script>
 {% endblock %}
