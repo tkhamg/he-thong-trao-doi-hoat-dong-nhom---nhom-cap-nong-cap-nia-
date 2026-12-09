@@ -27,7 +27,7 @@ def kiem_tra_quyen_phong(user, loai_phong, ma_doi_tuong):
         if user.vaiTro == "quan_tri_vien":
             hop_le = True
         elif user.vaiTro == "giang_vien":
-            hop_le = nhom.maLopHocPhan.maGiangVien.maTaiKhoan_id == user.maTaiKhoan
+            hop_le = False
         else:
             hop_le = ThanhVienNhom.objects.filter(
                 maNhom=nhom, maSinhVien__maTaiKhoan=user
@@ -56,9 +56,7 @@ class CollaborationHomeView(ActiveSessionMixin, View):
 
         if user.vaiTro == "giang_vien":
             ds_lop = list(LopHocPhan.objects.filter(maGiangVien__maTaiKhoan=user))
-            ds_nhom = list(
-                NhomHocTap.objects.filter(maLopHocPhan__in=ds_lop).select_related("maLopHocPhan")
-            )
+            ds_nhom = []
         else:
             nhom_ids = ThanhVienNhom.objects.filter(
                 maSinhVien__maTaiKhoan=user
@@ -106,7 +104,7 @@ class CollaborationRoomView(ActiveSessionMixin, View):
         else:
             doi_tuong = lop
             tin_nhan_list = (
-                TinNhan.objects.filter(maNhom__maLopHocPhan=lop)
+                TinNhan.objects.filter(maNhom__maLopHocPhan=lop, maNhom__tenNhom="K\u00eanh chung l\u1edbp h\u1ecdc ph\u1ea7n")
                 .select_related("nguoiGui")
                 .order_by("ngayGui")
             )
